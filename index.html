@@ -202,6 +202,10 @@
       <div class="modal-row"><span class="modal-label" id="lbl_buy_cur_avg">Precio Prom. actual:</span> <span id="simCurAvg" class="modal-val">$0.00</span></div>
       <hr style="border:0;border-top:1px solid var(--border);margin:16px 0">
       <div class="modal-row" style="margin-bottom:15px">
+        <span class="modal-label" id="lbl_buy_date">Fecha de compra:</span>
+        <input type="date" id="simInpDate" class="modal-input" style="color-scheme:dark">
+      </div>
+      <div class="modal-row" style="margin-bottom:15px">
         <span class="modal-label" id="lbl_buy_px">Precio de compra ($):</span>
         <input type="number" id="simInpPx" class="modal-input" value="0" min="0" step="0.0001" oninput="calcSim('buy','px')" onkeyup="if(event.key==='Enter')this.blur()">
       </div>
@@ -228,6 +232,10 @@
       <div class="modal-row"><span class="modal-label" id="lbl_sell_cur_qty">Activos Disponibles:</span>  <span id="sellCurQty" class="modal-val">0</span></div>
       <div class="modal-row"><span class="modal-label" id="lbl_sell_cur_avg">Precio Prom. Original:</span> <span id="sellCurAvg" class="modal-val">$0.00</span></div>
       <hr style="border:0;border-top:1px solid var(--border);margin:16px 0">
+      <div class="modal-row" style="margin-bottom:15px">
+        <span class="modal-label" id="lbl_sell_date">Fecha de venta:</span>
+        <input type="date" id="sellInpDate" class="modal-input" style="color-scheme:dark">
+      </div>
       <div class="modal-row" style="margin-bottom:15px">
         <span class="modal-label" id="lbl_sell_px">Precio de venta ($):</span>
         <input type="number" id="sellInpPx" class="modal-input" value="0" min="0" step="0.0001" oninput="calcSim('sell','px')" onkeyup="if(event.key==='Enter')this.blur()">

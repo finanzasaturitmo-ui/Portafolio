@@ -51,12 +51,14 @@
       undo: 'Deshacer',                          redo: 'Rehacer',
       add_asset: '+ Agregar activo',             add_crypto: '+ Agregar Cripto',
       sim_buy_title: '🛒 Registrar Compra',      sim_buy_cur_qty: 'Activos actuales:',
-      sim_buy_cur_avg: 'Precio Prom. actual:',   sim_buy_px: 'Precio de compra ($):',
+      sim_buy_cur_avg: 'Precio Prom. actual:',   sim_buy_date: 'Fecha de compra:',
+      sim_buy_px: 'Precio de compra ($):',
       sim_buy_inv: 'Inversión (USD):',           sim_buy_qty: 'Cantidad a sumar:',
       sim_buy_new_avg: 'Nuevo Promedio:',        sim_buy_new_inv: 'Nueva Inv. Total:',
       btn_conf_buy: 'Confirmar Compra',          btn_cancel: 'Cancelar',
       sim_sell_title: '💸 Registrar Venta',      sim_sell_cur_qty: 'Activos Disponibles:',
-      sim_sell_cur_avg: 'Precio Prom. Original:',sim_sell_px: 'Precio de venta ($):',
+      sim_sell_cur_avg: 'Precio Prom. Original:',sim_sell_date: 'Fecha de venta:',
+      sim_sell_px: 'Precio de venta ($):',
       sim_sell_inv: 'Valor a retirar (USD):',    sim_sell_qty: 'Cantidad a restar:',
       sim_sell_pnl: 'Profit/Pérdida de la Venta:',sim_sell_rem: 'Activos restantes:',
       btn_conf_sell: 'Confirmar Venta',
@@ -69,12 +71,14 @@
       undo: 'Undo',                               redo: 'Redo',
       add_asset: '+ Add asset',                   add_crypto: '+ Add Crypto',
       sim_buy_title: '🛒 Register Buy',           sim_buy_cur_qty: 'Current assets:',
-      sim_buy_cur_avg: 'Current Avg Price:',      sim_buy_px: 'Buy Price ($):',
+      sim_buy_cur_avg: 'Current Avg Price:',      sim_buy_date: 'Buy Date:',
+      sim_buy_px: 'Buy Price ($):',
       sim_buy_inv: 'Investment (USD):',           sim_buy_qty: 'Quantity to add:',
       sim_buy_new_avg: 'New Avg Price:',          sim_buy_new_inv: 'New Total Inv.:',
       btn_conf_buy: 'Confirm Buy',                btn_cancel: 'Cancel',
       sim_sell_title: '💸 Register Sell',         sim_sell_cur_qty: 'Available assets:',
-      sim_sell_cur_avg: 'Original Avg Price:',    sim_sell_px: 'Sell Price ($):',
+      sim_sell_cur_avg: 'Original Avg Price:',    sim_sell_date: 'Sell Date:',
+      sim_sell_px: 'Sell Price ($):',
       sim_sell_inv: 'Value to withdraw (USD):',   sim_sell_qty: 'Quantity to subtract:',
       sim_sell_pnl: 'Trade Profit/Loss:',         sim_sell_rem: 'Remaining assets:',
       btn_conf_sell: 'Confirm Sell',
@@ -88,12 +92,12 @@
     const ids = {
       'app-title': T.app_title,          'btnLogout': T.btn_logout,
       'simTitleBuyText': T.sim_buy_title,'lbl_buy_cur_qty': T.sim_buy_cur_qty,
-      'lbl_buy_cur_avg': T.sim_buy_cur_avg,'lbl_buy_px': T.sim_buy_px,
+      'lbl_buy_cur_avg': T.sim_buy_cur_avg,'lbl_buy_date': T.sim_buy_date,'lbl_buy_px': T.sim_buy_px,
       'lbl_buy_inv': T.sim_buy_inv,      'lbl_buy_qty': T.sim_buy_qty,
       'lbl_buy_new_avg': T.sim_buy_new_avg,'lbl_buy_new_inv': T.sim_buy_new_inv,
       'btn_conf_buy': T.btn_conf_buy,    'btn_cancel_buy': T.btn_cancel,
       'simTitleSellText': T.sim_sell_title,'lbl_sell_cur_qty': T.sim_sell_cur_qty,
-      'lbl_sell_cur_avg': T.sim_sell_cur_avg,'lbl_sell_px': T.sim_sell_px,
+      'lbl_sell_cur_avg': T.sim_sell_cur_avg,'lbl_sell_date': T.sim_sell_date,'lbl_sell_px': T.sim_sell_px,
       'lbl_sell_inv': T.sim_sell_inv,    'lbl_sell_qty': T.sim_sell_qty,
       'lbl_sell_pnl': T.sim_sell_pnl,   'lbl_sell_rem': T.sim_sell_rem,
       'btn_conf_sell': T.btn_conf_sell,  'btn_cancel_sell': T.btn_cancel,
@@ -367,6 +371,15 @@
     return `<th onclick="sortTable('${tid}','${field}')" title="${tooltip} ${label}">${label} <span class="sort-icon ${sorted ? 'active' : ''}">${icon}</span></th>`;
   }
 
+  const todayLocal = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const toTradeISO = (dateStr) => {
+    if (!dateStr || dateStr === todayLocal()) return new Date().toISOString();
+    return new Date(`${dateStr}T12:00:00-05:00`).toISOString();
+  };
+
   let activeSimRow = null; let activeSimTid = null;
   function openSim(tid, id) {
     activeSimTid = tid;
@@ -377,6 +390,7 @@
     document.getElementById('simCurQty').textContent      = activeSimRow.qty || 0;
     document.getElementById('simCurAvg').textContent      = '$' + f(activeSimRow.avg);
     const px = STABLECOINS.includes(String(activeSimRow.t).toUpperCase()) ? 1 : (activeSimRow.px || activeSimRow.avg);
+    document.getElementById('simInpDate').value = todayLocal();
     document.getElementById('simInpPx').value  = px; document.getElementById('simInpQty').value = 1; document.getElementById('simInpInv').value = px;
     document.getElementById('buyModal').style.display = 'flex'; calcSim('buy', 'px');
   }
@@ -391,11 +405,16 @@
     document.getElementById('sellCurAvg').textContent      = '$' + f(activeSimRow.avg);
     const px = STABLECOINS.includes(String(activeSimRow.t).toUpperCase()) ? 1 : (activeSimRow.px || activeSimRow.avg);
     const dq = activeSimRow.qty > 1 ? 1 : activeSimRow.qty;
+    document.getElementById('sellInpDate').value = todayLocal();
     document.getElementById('sellInpPx').value  = px; document.getElementById('sellInpQty').value = dq; document.getElementById('sellInpInv').value = dq * px;
     document.getElementById('sellModal').style.display = 'flex'; calcSim('sell', 'px');
   }
 
-  function closeSim(type) { document.getElementById(type === 'buy' ? 'buyModal' : 'sellModal').style.display = 'none'; activeSimRow = null; activeSimTid = null; }
+  function closeSim(type) {
+    document.getElementById(type === 'buy' ? 'buyModal' : 'sellModal').style.display = 'none';
+    activeSimRow = null; activeSimTid = null;
+    if (pendingPriceRefresh && !isUserEditing()) { pendingPriceRefresh = false; recalc(false); }
+  }
 
   function calcSim(type, source = 'px') {
     if (!activeSimRow) return;
@@ -431,8 +450,9 @@
     const buyInv = buyQty * buyPx;
     activeSimRow.qty = (activeSimRow.qty || 0) + buyQty; activeSimRow.inv = (activeSimRow.inv || 0) + buyInv; activeSimRow.p = false;
 
+    const buyDate  = toTradeISO(document.getElementById('simInpDate').value);
     TRADES.push({
-      id: Date.now(), date: new Date().toISOString(), type: 'Buy',
+      id: Date.now(), date: buyDate, type: 'Buy',
       symbol: activeSimRow.t, assetType: activeSimTid === 'cr' ? 'CR' : 'STOCKS',
       broker: activeSimTid === 'xt' ? 'XTB' : activeSimTid === 'sw' ? 'Schwab' : '',
       qty: buyQty, price: buyPx, amount: -buyInv, asset: activeSimRow.t, px: buyPx, inv: buyInv,
@@ -453,8 +473,9 @@
     activeSimRow.qty -= sellQty; activeSimRow.inv -= sellQty * avg;
     if (activeSimRow.qty < 0.000001) { activeSimRow.qty = 0; activeSimRow.inv = 0; }
 
+    const sellDate = toTradeISO(document.getElementById('sellInpDate').value);
     TRADES.push({
-      id: Date.now(), date: new Date().toISOString(), type: 'Sell',
+      id: Date.now(), date: sellDate, type: 'Sell',
       symbol: activeSimRow.t, assetType: activeSimTid === 'cr' ? 'CR' : 'STOCKS',
       broker: activeSimTid === 'xt' ? 'XTB' : activeSimTid === 'sw' ? 'Schwab' : '',
       qty: sellQty, price: sellPx, amount: sellQty * sellPx, pnl, asset: activeSimRow.t, px: sellPx, inv: sellQty * avg,
@@ -545,6 +566,7 @@
   // 14. MASTER RECALC — rebuilds the entire UI in one pass
   // ══════════════════════════════════════════════════════════════════════
   function recalc(pushToHistory = true) {
+    pendingPriceRefresh = false;
     renderTable(SW, 'sw');
     renderTable(XT, 'xt');
     renderTable(CR, 'cr');
@@ -881,9 +903,24 @@
     }
   }
 
+  let pendingPriceRefresh = false;
+  const isUserEditing = () => {
+    const tag = document.activeElement?.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || activeSimRow !== null;
+  };
+  document.addEventListener('focusout', () => {
+    if (!pendingPriceRefresh) return;
+    setTimeout(() => {
+      if (pendingPriceRefresh && !isUserEditing()) {
+        pendingPriceRefresh = false;
+        recalc(false);
+      }
+    }, 150);
+  });
+
   async function fetchRealTimeData() {
-    if (document.activeElement?.tagName === 'INPUT' || !currentUser) return;
-    try { const res = await fetch('https://economia.awesomeapi.com.br/json/last/USD-COP'); const data = await res.json(); if (data?.USDCOP?.bid) document.getElementById('rateInput').value = parseFloat(data.USDCOP.bid).toFixed(2); } catch (e) {}
+    if (isUserEditing() || !currentUser) return;
+    try { const res = await fetch('https://economia.awesomeapi.com.br/json/last/USD-COP'); const data = await res.json(); if (data?.USDCOP?.bid && !isUserEditing()) document.getElementById('rateInput').value = parseFloat(data.USDCOP.bid).toFixed(2); } catch (e) {}
 
     const fetchStockPrice = async row => {
       try {
@@ -950,6 +987,7 @@
     };
 
     try { await Promise.all([ ...SW.filter(r => r.t).map(fetchStockPrice), ...XT.filter(r => r.t).map(fetchStockPrice), ...CR.filter(r => r.t).map(fetchCryptoPrice) ]); } catch (e) {}
+    if (isUserEditing()) { pendingPriceRefresh = true; return; }
     recalc(false);
   }
 
