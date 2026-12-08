@@ -324,10 +324,10 @@
   function redo() { if (historyIndex < historyArr.length - 1) { historyIndex++; applyState(historyArr[historyIndex]); showToast(currentUiLang === 'en' ? '↪️ Redone' : '↪️ Rehecho'); updateUndoRedoButtons(); } }
 
   let lastFocusedValue = '';
-  document.addEventListener('focusin', e => { if (e.target.tagName === 'INPUT') setTimeout(() => lastFocusedValue = e.target.value, 10); });
+  document.addEventListener('focusin', e => { if (e.target.tagName === 'INPUT' && !e.target.dataset.editing) setTimeout(() => lastFocusedValue = e.target.value, 10); });
   document.addEventListener('keydown', e => {
     if (document.activeElement?.tagName === 'INPUT') {
-      if (e.key === 'Escape') { e.target.value = lastFocusedValue; e.target.blur(); showToast(currentUiLang === 'en' ? '🚫 Edit cancelled' : '🚫 Edición cancelada'); }
+      if (e.key === 'Escape') { delete e.target.dataset.editing; e.target.value = lastFocusedValue; e.target.blur(); showToast(currentUiLang === 'en' ? '🚫 Edit cancelled' : '🚫 Edición cancelada'); }
       return;
     }
     if (e.ctrlKey || e.metaKey) {
@@ -336,9 +336,9 @@
     }
   });
 
-  function skFocus(el) { saveStateToHistory(); el.value = el.id === 'skInv' ? skInvVal : skCurVal; }
-  function skBlur(el, type) { const raw = parseFloat(String(el.value).replace(/\./g, '')) || 0; if (type === 'inv') skInvVal = raw; else skCurVal = raw; recalc(); }
-  function updateOpp(tab, val) { saveStateToHistory(); const v = rv(val); if (tab === 'stocks') { oppStocks = v; document.querySelectorAll('.opp-stocks').forEach(el => el.value = v); } else { oppCrypto = v; document.querySelectorAll('.opp-crypto').forEach(el => el.value = v); } recalc(); }
+  function skFocus(el) { if (el.dataset.editing) return; el.dataset.editing = '1'; saveStateToHistory(); el.value = el.id === 'skInv' ? skInvVal : skCurVal; }
+  function skBlur(el, type) { if (!document.hasFocus()) return; delete el.dataset.editing; const raw = parseFloat(String(el.value).replace(/\./g, '')) || 0; if (type === 'inv') skInvVal = raw; else skCurVal = raw; recalc(); }
+  function updateOpp(tab, val) { if (!document.hasFocus()) return; saveStateToHistory(); const v = rv(val); if (tab === 'stocks') { oppStocks = v; document.querySelectorAll('.opp-stocks').forEach(el => el.value = v); } else { oppCrypto = v; document.querySelectorAll('.opp-crypto').forEach(el => el.value = v); } recalc(); }
 
   function calc(row) {
     if (!row.qty) row.qty = 0; if (!row.inv) row.inv = 0;
@@ -514,19 +514,19 @@
 
       let qtyCell = '';
       if (isPrivacyMode) { qtyCell = '••••'; } else if (isPend) {
-        qtyCell = `<input class="ci" style="width:75px;font-weight:bold;color:var(--sub)" value="${row.qty || ''}" placeholder="0" onblur="upd('${tid}',${row.id},'qty',this.value)" onkeyup="if(event.key==='Enter')this.blur()">`;
+        qtyCell = `<input class="ci" style="width:75px;font-weight:bold;color:var(--sub)" value="${row.qty || ''}" placeholder="0" onfocus="this.dataset.editing='1'" onblur="if(!document.hasFocus())return;delete this.dataset.editing;upd('${tid}',${row.id},'qty',this.value)" onkeyup="if(event.key==='Enter')this.blur()">`;
       } else if (isCrypto && row.staking) {
         const formula = row.qtyExpr ? row.qtyExpr.replace(/'/g, "\\'") : row.qty;
-        qtyCell = `<input class="ci" style="width:75px;font-weight:bold;color:var(--blue);border-color:var(--green)" value="${row.qty}" title="Editar cantidad en Staking" onfocus="this.value='${formula}'" onblur="upd('${tid}',${row.id},'qty',this.value)" onkeyup="if(event.key==='Enter')this.blur()">`;
+        qtyCell = `<input class="ci" style="width:75px;font-weight:bold;color:var(--blue);border-color:var(--green)" value="${row.qty}" title="Editar cantidad en Staking" onfocus="if(!this.dataset.editing){this.dataset.editing='1';this.value='${formula}';}" onblur="if(!document.hasFocus())return;delete this.dataset.editing;upd('${tid}',${row.id},'qty',this.value)" onkeyup="if(event.key==='Enter')this.blur()">`;
       } else { qtyCell = isCrypto ? parseFloat(Number(row.qty).toFixed(4)) : fQty(row.qty); }
 
       const placeholder = isCrypto ? 'BTC, ETH...' : 'TICKER'; const dash = '<span style="color:var(--sub)">—</span>';
 
       return `<tr class="${isPend ? 'pending' : ''}" data-id="${row.id}">
         <td class="drag-handle" title="Mover">☰</td>
-        <td><input class="ci ticker ${isOpp ? 'opp-glow' : ''}" value="${row.t || ''}" placeholder="${placeholder}" onblur="upd('${tid}',${row.id},'t',this.value)" onkeyup="if(event.key==='Enter')this.blur()">${isPend ? `<span class="badge">${D.next}</span>` : ''}</td>
+        <td><input class="ci ticker ${isOpp ? 'opp-glow' : ''}" value="${row.t || ''}" placeholder="${placeholder}" onfocus="this.dataset.editing='1'" onblur="if(!document.hasFocus())return;delete this.dataset.editing;upd('${tid}',${row.id},'t',this.value)" onkeyup="if(event.key==='Enter')this.blur()">${isPend ? `<span class="badge">${D.next}</span>` : ''}</td>
         ${isCrypto ? `<td><input type="checkbox" class="chk-staking" ${row.staking ? 'checked' : ''} onchange="upd('${tid}',${row.id},'staking',this.checked)"></td>` : ''}
-        ${isCrypto ? `<td><input class="ci wallet" value="${row.wallet || ''}" placeholder="Binance, Ledger..." onblur="upd('${tid}',${row.id},'wallet',this.value)" onkeyup="if(event.key==='Enter')this.blur()"></td>` : ''}
+        ${isCrypto ? `<td><input class="ci wallet" value="${row.wallet || ''}" placeholder="Binance, Ledger..." onfocus="this.dataset.editing='1'" onblur="if(!document.hasFocus())return;delete this.dataset.editing;upd('${tid}',${row.id},'wallet',this.value)" onkeyup="if(event.key==='Enter')this.blur()"></td>` : ''}
         <td class="computed" style="font-weight:600">${qtyCell}</td><td class="computed">${isPend ? dash : fU(row.avg, isCrypto ? 4 : 2)}</td>
         <td class="computed ${isOpp ? 'opp-glow' : ''}" style="font-weight:700;vertical-align:middle"><div style="display:flex;flex-direction:column;align-items:center;justify-content:center"><span>${row.px || 0}</span>${pxBadge}</div></td>
         <td class="computed">${isPend ? dash : m(fU(row.cur))}</td><td class="computed" style="color:var(--blue)">${isPend ? dash : m(fU(row.inv))}</td>
@@ -549,6 +549,7 @@
   }
 
   function upd(tid, id, field, val) {
+    if (field !== 'staking' && !document.hasFocus()) return;
     const row = (tid === 'sw' ? SW : tid === 'xt' ? XT : CR).find(x => x.id === id);
     if (!row) return;
     if      (field === 't')       row[field] = String(val).toUpperCase().trim();
@@ -743,8 +744,8 @@
       const formula = u.usdExpr ? u.usdExpr.replace(/'/g, "\\'") : u.usd;
       
       return `<tr>
-          <td style="text-align:left;padding-left:10px"><input class="ci" style="width:100px;text-align:left;font-weight:bold;border:none;background:transparent" value="${u.name}" onblur="updSub(${u.id},'name',this.value)" onkeyup="if(event.key==='Enter')this.blur()"></td>
-          <td><input type="text" class="ci" style="width:100px;font-weight:bold;color:var(--blue)" value="${usdVal}" ${isPrivacyMode ? 'readonly' : ''} onblur="updSub(${u.id},'usd',this.value)" onfocus="if(!isPrivacyMode) this.value='${formula}'" onkeyup="if(event.key==='Enter')this.blur()"></td>
+          <td style="text-align:left;padding-left:10px"><input class="ci" style="width:100px;text-align:left;font-weight:bold;border:none;background:transparent" value="${u.name}" onfocus="this.dataset.editing='1'" onblur="if(!document.hasFocus())return;delete this.dataset.editing;updSub(${u.id},'name',this.value)" onkeyup="if(event.key==='Enter')this.blur()"></td>
+          <td><input type="text" class="ci" style="width:100px;font-weight:bold;color:var(--blue)" value="${usdVal}" ${isPrivacyMode ? 'readonly' : ''} onfocus="if(!isPrivacyMode && !this.dataset.editing){this.dataset.editing='1';this.value='${formula}';}" onblur="if(!document.hasFocus())return;delete this.dataset.editing;updSub(${u.id},'usd',this.value)" onkeyup="if(event.key==='Enter')this.blur()"></td>
           <td><button class="icon-btn btn-del" onmousedown="delSub(${u.id})" title="Eliminar">✕</button></td>
         </tr>`;
     }).join('');
@@ -790,7 +791,7 @@
   }
   window.addEventListener('click', e => { if (!e.target.closest('.stables-dropdown-container')) { const menu = document.getElementById('stables-menu-list'); if (menu && menu.classList.contains('show')) menu.classList.remove('show'); } });
   function toggleStableSelection(idStr, isChecked) { if (isChecked) { if (!SELECTED_STABLES.includes(idStr)) SELECTED_STABLES.push(idStr); } else { SELECTED_STABLES = SELECTED_STABLES.filter(id => id !== idStr); } recalc(); }
-  function updSub(id, field, val) { if (isPrivacyMode) return; const user = SUB_USERS.find(u => u.id === id); if (!user) return; if (field === 'name') { user.name = val; } else if (field === 'usd') { user.usdExpr = String(val).trim(); user.usd = evalMath(val); } recalc(); }
+  function updSub(id, field, val) { if (isPrivacyMode || !document.hasFocus()) return; const user = SUB_USERS.find(u => u.id === id); if (!user) return; if (field === 'name') { user.name = val; } else if (field === 'usd') { user.usdExpr = String(val).trim(); user.usd = evalMath(val); } recalc(); }
   function addSubAccount() { const newId = SUB_USERS.length > 0 ? Math.max(...SUB_USERS.map(u => u.id)) + 1 : 1; SUB_USERS.push({ id: newId, name: 'Nuevo', usd: 0 }); recalc(); }
   function delSub(id) { if (!confirm(currentUiLang === 'en' ? 'Delete user?' : '¿Eliminar usuario?')) return; SUB_USERS = SUB_USERS.filter(u => u.id !== id); recalc(); }
 
@@ -904,14 +905,33 @@
   }
 
   let pendingPriceRefresh = false;
+  let suspendedEditEl     = null;
   const isUserEditing = () => {
     const tag = document.activeElement?.tagName;
-    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || activeSimRow !== null;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || activeSimRow !== null || suspendedEditEl !== null || !!document.querySelector('[data-editing="1"]');
   };
+  window.addEventListener('blur', () => {
+    const el = document.activeElement;
+    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) suspendedEditEl = el;
+  });
+  window.addEventListener('focus', () => {
+    const el = suspendedEditEl;
+    suspendedEditEl = null;
+    if (el && document.body.contains(el)) {
+      setTimeout(() => {
+        if (document.body.contains(el) && (!document.activeElement || document.activeElement === document.body || document.activeElement === document.documentElement)) {
+          el.focus();
+        }
+      }, 30);
+    } else if (pendingPriceRefresh && !isUserEditing()) {
+      pendingPriceRefresh = false;
+      recalc(false);
+    }
+  });
   document.addEventListener('focusout', () => {
-    if (!pendingPriceRefresh) return;
+    if (!pendingPriceRefresh || !document.hasFocus()) return;
     setTimeout(() => {
-      if (pendingPriceRefresh && !isUserEditing()) {
+      if (pendingPriceRefresh && document.hasFocus() && !isUserEditing()) {
         pendingPriceRefresh = false;
         recalc(false);
       }
@@ -919,8 +939,8 @@
   });
 
   async function fetchRealTimeData() {
-    if (isUserEditing() || !currentUser) return;
-    try { const res = await fetch('https://economia.awesomeapi.com.br/json/last/USD-COP'); const data = await res.json(); if (data?.USDCOP?.bid && !isUserEditing()) document.getElementById('rateInput').value = parseFloat(data.USDCOP.bid).toFixed(2); } catch (e) {}
+    if (isUserEditing() || !document.hasFocus() || !currentUser) return;
+    try { const res = await fetch('https://economia.awesomeapi.com.br/json/last/USD-COP'); const data = await res.json(); if (data?.USDCOP?.bid && !isUserEditing() && document.hasFocus()) document.getElementById('rateInput').value = parseFloat(data.USDCOP.bid).toFixed(2); } catch (e) {}
 
     const fetchStockPrice = async row => {
       try {
@@ -987,7 +1007,7 @@
     };
 
     try { await Promise.all([ ...SW.filter(r => r.t).map(fetchStockPrice), ...XT.filter(r => r.t).map(fetchStockPrice), ...CR.filter(r => r.t).map(fetchCryptoPrice) ]); } catch (e) {}
-    if (isUserEditing()) { pendingPriceRefresh = true; return; }
+    if (isUserEditing() || !document.hasFocus()) { pendingPriceRefresh = true; return; }
     recalc(false);
   }
 
