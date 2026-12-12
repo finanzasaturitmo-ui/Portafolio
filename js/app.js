@@ -878,8 +878,15 @@
     document.getElementById('lbl-bar').textContent = currentUiLang === 'en' ? 'Performance % P/L' : 'Rendimiento % G/L';
     const rawData = currentView === 'stocks' ? [...SW.map(calc), ...XT.map(x => { const c = calc(x); c.isXT = true; return c; })] : [...CR.map(calc)];
     const all = rawData.filter(x => x.qty > 0 && x.t);
-    const STABLES = ['USDT','USDC','EUSD'];
-    const labels = all.map(x => { let name = String(x.t); if (STABLES.includes(name.toUpperCase()) && x.wallet) name += ` (${x.wallet})`; if (x.isXT) name += ' (XTB)'; return name; });
+    const tickerCounts = {};
+    all.forEach(x => { const k = String(x.t).toUpperCase().trim(); tickerCounts[k] = (tickerCounts[k] || 0) + 1; });
+    const labels = all.map(x => {
+      let name = String(x.t);
+      const key = name.toUpperCase().trim();
+      if (currentView === 'crypto' && tickerCounts[key] > 1 && x.wallet) name += ` (${x.wallet})`;
+      if (x.isXT) name += ' (XTB)';
+      return name;
+    });
     const values = all.map(x => x.cur); const gls = all.map(x => x.gl); const total = values.reduce((a, b) => a + b, 0); const isMob = window.innerWidth <= 768;
     const labelsPct = labels.map((t, i) => `${t} (${total > 0 ? (values[i] / total * 100).toFixed(1) : 0}%)`);
 
