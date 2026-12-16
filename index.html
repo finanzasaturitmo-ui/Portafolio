@@ -257,6 +257,34 @@
     </div>
   </div>
 
+  <div class="modal-overlay" id="splitModal" onclick="if(event.target===this) closeSplit()">
+    <div class="modal">
+      <h2><span id="simTitleSplitText">✂️ Split Cripto</span>: <span style="color:#e6edf3;margin-left:5px" id="simTitleSplitAsset"></span></h2>
+      <div class="modal-row"><span class="modal-label" id="lbl_split_cur_qty">Cantidad actual:</span> <span id="splitCurQty" class="modal-val">0</span></div>
+      <div class="modal-row"><span class="modal-label" id="lbl_split_cur_inv">Invertido actual:</span> <span id="splitCurInv" class="modal-val">$0.00</span></div>
+      <hr style="border:0;border-top:1px solid var(--border);margin:16px 0">
+      <div class="modal-row" style="margin-bottom:15px">
+        <span class="modal-label" id="lbl_split_wallet">Wallet destino:</span>
+        <input type="text" id="splitInpWallet" class="modal-input" style="width:140px;text-align:left" placeholder="Pionex, Ledger..." onkeyup="if(event.key==='Enter')this.blur()">
+      </div>
+      <div class="modal-row">
+        <span class="modal-label" style="color:var(--yellow)" id="lbl_split_qty">Cantidad a separar:</span>
+        <input type="number" id="splitInpQty" class="modal-input" value="0" min="0" step="0.000001" oninput="calcSplit('qty')" style="border-color:var(--yellow)" onkeyup="if(event.key==='Enter')this.blur()">
+      </div>
+      <div class="modal-row">
+        <span class="modal-label" style="color:var(--blue)" id="lbl_split_inv">Invertido a mover (USD):</span>
+        <input type="number" id="splitInpInv" class="modal-input" value="0" min="0" step="0.01" oninput="calcSplit('inv')" style="border-color:var(--blue)" onkeyup="if(event.key==='Enter')this.blur()">
+      </div>
+      <div class="modal-res">
+        <div class="modal-res-row"><span class="modal-label" id="lbl_split_rem_qty">Restante en origen:</span><span id="splitOutRemQty" style="font-weight:700;color:var(--sub)">0</span></div>
+        <div class="modal-res-row" style="margin-top:6px"><span class="modal-label" id="lbl_split_rem_inv">Inv. restante origen:</span><span id="splitOutRemInv" style="font-weight:700;color:var(--sub)">$0.00</span></div>
+        <div class="modal-res-row" style="margin-top:6px"><span class="modal-label" id="lbl_split_new_avg">Prom. nueva fila:</span><span id="splitOutNewAvg" style="font-weight:800;color:var(--green)">$0.00</span></div>
+      </div>
+      <button class="modal-btn" id="btn_conf_split" style="background:var(--yellow);color:#161b22;border-color:var(--yellow)" onclick="confirmSplit()">Confirmar Split</button>
+      <button class="modal-btn" id="btn_cancel_split" style="background:transparent;border:1px solid var(--border);margin-top:8px" onclick="closeSplit()">Cancelar</button>
+    </div>
+  </div>
+
   <div class="modal-overlay" id="assetModal" onclick="if(event.target===this) closeAssetModal()">
     <div class="modal">
       <h2><span id="assetModalTitle">📑 Seleccionar Activos</span></h2>

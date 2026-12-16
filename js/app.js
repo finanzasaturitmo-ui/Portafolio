@@ -62,6 +62,11 @@
       sim_sell_inv: 'Valor a retirar (USD):',    sim_sell_qty: 'Cantidad a restar:',
       sim_sell_pnl: 'Profit/Pérdida de la Venta:',sim_sell_rem: 'Activos restantes:',
       btn_conf_sell: 'Confirmar Venta',
+      sim_split_title: '✂️ Split Cripto',        sim_split_cur_qty: 'Cantidad actual:',
+      sim_split_cur_inv: 'Invertido actual:',    sim_split_wallet: 'Wallet destino:',
+      sim_split_qty: 'Cantidad a separar:',      sim_split_inv: 'Invertido a mover (USD):',
+      sim_split_rem_qty: 'Restante en origen:',  sim_split_rem_inv: 'Inv. restante origen:',
+      sim_split_new_avg: 'Prom. nueva fila:',    btn_conf_split: 'Confirmar Split',
       loading_title: 'Generando Reporte...',
       loading_desc: 'La Inteligencia Artificial está analizando tus activos y redactando tus insights.'
     },
@@ -82,6 +87,11 @@
       sim_sell_inv: 'Value to withdraw (USD):',   sim_sell_qty: 'Quantity to subtract:',
       sim_sell_pnl: 'Trade Profit/Loss:',         sim_sell_rem: 'Remaining assets:',
       btn_conf_sell: 'Confirm Sell',
+      sim_split_title: '✂️ Split Crypto',         sim_split_cur_qty: 'Current quantity:',
+      sim_split_cur_inv: 'Current invested:',     sim_split_wallet: 'Target wallet:',
+      sim_split_qty: 'Quantity to split:',        sim_split_inv: 'Invested to move (USD):',
+      sim_split_rem_qty: 'Remaining in source:',  sim_split_rem_inv: 'Source inv. left:',
+      sim_split_new_avg: 'New row avg price:',    btn_conf_split: 'Confirm Split',
       loading_title: 'Generating Report...',
       loading_desc: 'Artificial Intelligence is analyzing your assets and drafting your insights.'
     }
@@ -101,6 +111,12 @@
       'lbl_sell_inv': T.sim_sell_inv,    'lbl_sell_qty': T.sim_sell_qty,
       'lbl_sell_pnl': T.sim_sell_pnl,   'lbl_sell_rem': T.sim_sell_rem,
       'btn_conf_sell': T.btn_conf_sell,  'btn_cancel_sell': T.btn_cancel,
+      'simTitleSplitText': T.sim_split_title, 'lbl_split_cur_qty': T.sim_split_cur_qty,
+      'lbl_split_cur_inv': T.sim_split_cur_inv, 'lbl_split_wallet': T.sim_split_wallet,
+      'lbl_split_qty': T.sim_split_qty, 'lbl_split_inv': T.sim_split_inv,
+      'lbl_split_rem_qty': T.sim_split_rem_qty, 'lbl_split_rem_inv': T.sim_split_rem_inv,
+      'lbl_split_new_avg': T.sim_split_new_avg, 'btn_conf_split': T.btn_conf_split,
+      'btn_cancel_split': T.btn_cancel,
       'lbl_loading_title': T.loading_title,'lbl_loading_desc': T.loading_desc
     };
     Object.entries(ids).forEach(([id, text]) => {
@@ -486,6 +502,104 @@
     showToast(`✅ ${currentUiLang === 'en' ? 'Sell registered' : 'Venta registrada'}. ${glLabel}: $${f(Math.abs(pnl))} USD`);
   }
 
+  let activeSplitRow = null;
+  function openSplit(id) {
+    activeSplitRow = CR.find(x => x.id === id);
+    if (!activeSplitRow || !activeSplitRow.t || !(activeSplitRow.qty > 0)) {
+      showToast(currentUiLang === 'en' ? 'No valid balance to split.' : 'No tienes saldo válido para hacer split.');
+      activeSplitRow = null;
+      return;
+    }
+    calc(activeSplitRow);
+    const label = activeSplitRow.wallet ? `${activeSplitRow.t} (${activeSplitRow.wallet})` : activeSplitRow.t;
+    document.getElementById('simTitleSplitAsset').innerText = label;
+    document.getElementById('splitCurQty').textContent = isPrivacyMode ? '••••' : activeSplitRow.qty;
+    document.getElementById('splitCurInv').textContent = isPrivacyMode ? '••••' : '$' + f(activeSplitRow.inv);
+    document.getElementById('splitInpWallet').value = '';
+    const halfQty = parseFloat((activeSplitRow.qty / 2).toFixed(6));
+    document.getElementById('splitInpQty').value = halfQty;
+    document.getElementById('splitInpInv').value = parseFloat((halfQty * activeSplitRow.avg).toFixed(2));
+    document.getElementById('splitModal').style.display = 'flex';
+    calcSplit('qty');
+  }
+
+  function closeSplit() {
+    document.getElementById('splitModal').style.display = 'none';
+    activeSplitRow = null;
+    if (pendingPriceRefresh && !isUserEditing()) { pendingPriceRefresh = false; recalc(false); }
+  }
+
+  function calcSplit(source = 'qty') {
+    if (!activeSplitRow) return;
+    const qty = parseFloat(document.getElementById('splitInpQty').value) || 0;
+    let   inv = parseFloat(document.getElementById('splitInpInv').value) || 0;
+    if (source === 'qty') {
+      inv = parseFloat((qty * activeSplitRow.avg).toFixed(2));
+      document.getElementById('splitInpInv').value = qty > 0 ? inv : '';
+    }
+    const remQty = activeSplitRow.qty - qty;
+    const remInv = activeSplitRow.inv - inv;
+    const invalidQty = qty <= 0 || remQty <= 0;
+    const invalidInv = inv < 0 || remInv < -0.01;
+
+    const rqEl = document.getElementById('splitOutRemQty');
+    rqEl.textContent = invalidQty ? (currentUiLang === 'en' ? '⚠️ Invalid' : '⚠️ Inválido') : (isPrivacyMode ? '••••' : parseFloat(remQty.toFixed(6)));
+    rqEl.style.color = invalidQty ? 'var(--red)' : 'var(--sub)';
+
+    const riEl = document.getElementById('splitOutRemInv');
+    riEl.textContent = invalidInv ? (currentUiLang === 'en' ? '⚠️ Exceeds inv.' : '⚠️ Supera inv.') : (isPrivacyMode ? '••••' : '$' + f(Math.max(0, remInv)));
+    riEl.style.color = invalidInv ? 'var(--red)' : 'var(--sub)';
+
+    const newAvg = qty > 0 ? inv / qty : 0;
+    document.getElementById('splitOutNewAvg').textContent = isPrivacyMode ? '••••' : '$' + f(newAvg, 4);
+  }
+
+  function confirmSplit() {
+    if (!activeSplitRow) return;
+    const splitQty    = parseFloat(document.getElementById('splitInpQty').value) || 0;
+    const splitInvRaw = parseFloat(document.getElementById('splitInpInv').value);
+    const splitInv    = isNaN(splitInvRaw) ? 0 : splitInvRaw;
+    const newWallet   = document.getElementById('splitInpWallet').value.trim();
+
+    if (splitQty <= 0 || splitQty >= activeSplitRow.qty) {
+      alert(currentUiLang === 'en' ? 'Split quantity must be greater than 0 and less than current quantity.' : 'La cantidad a separar debe ser mayor a 0 y menor a la cantidad actual.');
+      return;
+    }
+    if (splitInv < 0 || splitInv > activeSplitRow.inv + 0.01) {
+      alert(currentUiLang === 'en' ? 'Invested USD cannot be negative or exceed current invested.' : 'El invertido USD no puede ser negativo ni superar el invertido actual.');
+      return;
+    }
+
+    const clampedInv = Math.min(splitInv, activeSplitRow.inv);
+    saveStateToHistory();
+    activeSplitRow.qty     = parseFloat((activeSplitRow.qty - splitQty).toFixed(8));
+    activeSplitRow.inv     = Math.max(0, parseFloat((activeSplitRow.inv - clampedInv).toFixed(4)));
+    activeSplitRow.qtyExpr = String(activeSplitRow.qty);
+
+    const newRow = {
+      id: nid++,
+      t: activeSplitRow.t,
+      wallet: newWallet,
+      qty: parseFloat(splitQty.toFixed(8)),
+      qtyExpr: String(parseFloat(splitQty.toFixed(8))),
+      inv: parseFloat(clampedInv.toFixed(4)),
+      px: activeSplitRow.px || 0,
+      pxChange: activeSplitRow.pxChange,
+      p: false,
+      staking: false
+    };
+    const srcIdx = CR.findIndex(x => x.id === activeSplitRow.id);
+    if (srcIdx >= 0) CR.splice(srcIdx + 1, 0, newRow);
+    else CR.push(newRow);
+
+    const ticker = activeSplitRow.t;
+    closeSplit();
+    recalc(true);
+    showToast(currentUiLang === 'en'
+      ? `✂️ Split completed: ${ticker}${newWallet ? ` (${newWallet})` : ''}`
+      : `✂️ Split realizado: ${ticker}${newWallet ? ` (${newWallet})` : ''}`);
+  }
+
   function renderTable(data, tid) {
     const opp      = tid === 'cr' ? oppCrypto : oppStocks;
     const isCrypto = tid === 'cr';
@@ -523,6 +637,7 @@
       const placeholder = isCrypto ? 'BTC, ETH...' : 'TICKER'; const dash = '<span style="color:var(--sub)">—</span>';
 
       const mergeTitle = currentUiLang === 'en' ? 'Drag onto same crypto to merge' : 'Arrastrar sobre la misma cripto para fusionar';
+      const splitTitle = currentUiLang === 'en' ? 'Split crypto into another wallet' : 'Dividir (Split) en otra wallet';
 
       return `<tr class="${isPend ? 'pending' : ''}" data-id="${row.id}">
         <td class="drag-handle" title="${currentUiLang === 'en' ? 'Move' : 'Mover'}">☰</td>
@@ -533,7 +648,7 @@
         <td class="computed ${isOpp ? 'opp-glow' : ''}" style="font-weight:700;vertical-align:middle"><div style="display:flex;flex-direction:column;align-items:center;justify-content:center"><span>${row.px || 0}</span>${pxBadge}</div></td>
         <td class="computed">${isPend ? dash : m(fU(row.cur))}</td><td class="computed" style="color:var(--blue)">${isPend ? dash : m(fU(row.inv))}</td>
         <td class="computed">${isPend ? dash : fP(row.gl)}</td><td class="computed">${isPend ? dash : (isPrivacyMode ? '••••' : fGain(row.pnl))}</td>
-        <td><div class="action-btns"><button class="icon-btn" onmousedown="openSim('${tid}',${row.id})" title="🛒">🛒</button><button class="icon-btn" onmousedown="openSell('${tid}',${row.id})" title="💸">💸</button>${isCrypto ? `<button class="icon-btn merge-handle" draggable="false" title="${mergeTitle}">⇄</button>` : ''}<button class="icon-btn btn-del" onmousedown="delRow('${tid}',${row.id})" title="✕">✕</button></div></td>
+        <td><div class="action-btns"><button class="icon-btn" onmousedown="openSim('${tid}',${row.id})" title="🛒">🛒</button><button class="icon-btn" onmousedown="openSell('${tid}',${row.id})" title="💸">💸</button>${isCrypto ? `<button class="icon-btn" onmousedown="openSplit(${row.id})" title="${splitTitle}">✂️</button><button class="icon-btn merge-handle" draggable="false" title="${mergeTitle}">⇄</button>` : ''}<button class="icon-btn btn-del" onmousedown="delRow('${tid}',${row.id})" title="✕">✕</button></div></td>
       </tr>`;
     }).join('');
 
@@ -1068,7 +1183,7 @@
   let suspendedEditEl     = null;
   const isUserEditing = () => {
     const tag = document.activeElement?.tagName;
-    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || activeSimRow !== null || suspendedEditEl !== null || isMergingCrypto || !!document.querySelector('[data-editing="1"]');
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || activeSimRow !== null || activeSplitRow !== null || suspendedEditEl !== null || isMergingCrypto || !!document.querySelector('[data-editing="1"]');
   };
   window.addEventListener('blur', () => {
     const el = document.activeElement;
