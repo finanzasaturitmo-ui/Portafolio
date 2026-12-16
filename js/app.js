@@ -564,8 +564,8 @@
         const sourceTr  = handle.closest('tr');
         const sourceId  = Number(sourceTr?.dataset.id);
         const sourceRow = CR.find(x => x.id === sourceId);
-        const srcTicker = String(sourceRow?.t || '').trim().toUpperCase();
-        if (!sourceRow || !srcTicker) return;
+        if (!sourceRow) return;
+        const srcTicker = String(sourceRow.t || '').trim().toUpperCase();
 
         e.preventDefault();
         isMergingCrypto = true;
@@ -574,51 +574,68 @@
 
         const ghost = document.createElement('div');
         ghost.className = 'merge-ghost';
-        const baseLabel = `⇄ ${srcTicker}${sourceRow.wallet ? ` (${sourceRow.wallet})` : ''}`;
+        const baseLabel = `⇄ ${srcTicker || '...'}${sourceRow.wallet ? ` (${sourceRow.wallet})` : ''}`;
         ghost.textContent = baseLabel;
         ghost.style.left = e.clientX + 'px';
         ghost.style.top  = e.clientY + 'px';
         document.body.appendChild(ghost);
 
         let targetTr = null;
-        let isValid  = false;
+        let dropMode = null; // 'before' | 'after' | 'merge' | 'invalid'
 
         const clearTarget = () => {
-          if (targetTr) { targetTr.classList.remove('merge-valid', 'merge-invalid'); targetTr = null; }
-          isValid = false;
+          if (targetTr) {
+            targetTr.classList.remove('merge-valid', 'merge-invalid', 'merge-reorder-top', 'merge-reorder-bottom');
+            targetTr = null;
+          }
+          dropMode = null;
         };
 
         const onMove = ev => {
           ghost.style.left = ev.clientX + 'px';
           ghost.style.top  = ev.clientY + 'px';
           const hit = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('#tbl-cr tbody tr');
-          if (hit === targetTr) return;
-          clearTarget();
 
-          if (hit && hit !== sourceTr) {
-            const targetRow = CR.find(x => x.id === Number(hit.dataset.id));
-            const tgtTicker = String(targetRow?.t || '').trim().toUpperCase();
-            targetTr = hit;
-            if (targetRow && tgtTicker === srcTicker) {
-              isValid = true;
-              hit.classList.add('merge-valid');
-              ghost.className = 'merge-ghost valid';
-              const tgtLbl = targetRow.wallet ? `${tgtTicker} (${targetRow.wallet})` : tgtTicker;
-              ghost.textContent = currentUiLang === 'en' ? `✓ Merge into ${tgtLbl}` : `✓ Fusionar en ${tgtLbl}`;
-              document.body.classList.remove('merge-bad');
-            } else {
-              isValid = false;
-              hit.classList.add('merge-invalid');
-              ghost.className = 'merge-ghost invalid';
-              ghost.textContent = currentUiLang === 'en'
-                ? `✕ Cannot merge (${srcTicker} ≠ ${tgtTicker || '?'})`
-                : `✕ No se puede fusionar (${srcTicker} ≠ ${tgtTicker || '?'})`;
-              document.body.classList.add('merge-bad');
-            }
-          } else {
+          if (!hit || hit === sourceTr) {
+            clearTarget();
             ghost.className = 'merge-ghost';
             ghost.textContent = baseLabel;
             document.body.classList.remove('merge-bad');
+            return;
+          }
+
+          const rect = hit.getBoundingClientRect();
+          const relY = rect.height > 0 ? (ev.clientY - rect.top) / rect.height : 0.5;
+          const targetRow = CR.find(x => x.id === Number(hit.dataset.id));
+          const tgtTicker = String(targetRow?.t || '').trim().toUpperCase();
+          const nextMode  = relY < 0.28 ? 'before' : relY > 0.72 ? 'after' : (srcTicker && tgtTicker === srcTicker ? 'merge' : 'invalid');
+
+          if (hit === targetTr && nextMode === dropMode) return;
+          clearTarget();
+          targetTr = hit;
+          dropMode = nextMode;
+
+          if (nextMode === 'before' || nextMode === 'after') {
+            hit.classList.add(nextMode === 'before' ? 'merge-reorder-top' : 'merge-reorder-bottom');
+            ghost.className = 'merge-ghost reorder';
+            const posTxt = nextMode === 'before'
+              ? (currentUiLang === 'en' ? 'Move above' : 'Mover arriba de')
+              : (currentUiLang === 'en' ? 'Move below' : 'Mover debajo de');
+            ghost.textContent = `↕ ${posTxt} ${tgtTicker || '...'}`;
+            document.body.classList.remove('merge-bad');
+          } else if (nextMode === 'merge') {
+            hit.classList.add('merge-valid');
+            ghost.className = 'merge-ghost valid';
+            const tgtLbl = targetRow.wallet ? `${tgtTicker} (${targetRow.wallet})` : tgtTicker;
+            ghost.textContent = currentUiLang === 'en' ? `✓ Merge into ${tgtLbl}` : `✓ Fusionar en ${tgtLbl}`;
+            document.body.classList.remove('merge-bad');
+          } else {
+            hit.classList.add('merge-invalid');
+            ghost.className = 'merge-ghost invalid';
+            ghost.textContent = currentUiLang === 'en'
+              ? `✕ Cannot merge (${srcTicker || '?'} ≠ ${tgtTicker || '?'})`
+              : `✕ No se puede fusionar (${srcTicker || '?'} ≠ ${tgtTicker || '?'})`;
+            document.body.classList.add('merge-bad');
           }
         };
 
@@ -627,20 +644,29 @@
           window.removeEventListener('pointerup', onEnd);
           window.removeEventListener('pointercancel', onEnd);
           const finalTargetId = targetTr ? Number(targetTr.dataset.id) : null;
-          const wasValid      = isValid;
-          const hadTarget     = !!targetTr;
+          const finalMode     = dropMode;
           clearTarget();
           sourceTr.classList.remove('merge-source');
           document.body.classList.remove('merging-crypto', 'merge-bad');
           ghost.remove();
           isMergingCrypto = false;
 
-          if (hadTarget && wasValid && finalTargetId) {
+          if (!finalTargetId || !finalMode) return;
+          if (finalMode === 'before' || finalMode === 'after') {
+            const fromIdx = CR.findIndex(x => x.id === sourceId);
+            if (fromIdx === -1) return;
+            const [moved] = CR.splice(fromIdx, 1);
+            const tgtIdx  = CR.findIndex(x => x.id === finalTargetId);
+            if (tgtIdx === -1) { CR.splice(fromIdx, 0, moved); return; }
+            const insertIdx = finalMode === 'before' ? tgtIdx : tgtIdx + 1;
+            CR.splice(insertIdx, 0, moved);
+            if (insertIdx !== fromIdx) { sortState.cr.col = null; recalc(); }
+          } else if (finalMode === 'merge') {
             mergeCryptoRows(sourceId, finalTargetId);
-          } else if (hadTarget && !wasValid) {
+          } else if (finalMode === 'invalid') {
             showToast(currentUiLang === 'en'
-              ? '🚫 Only identical crypto tickers can be merged'
-              : '🚫 Solo puedes fusionar filas de la misma cripto');
+              ? '🚫 Only identical crypto tickers can be merged (drop on row border to reorder)'
+              : '🚫 Solo puedes fusionar la misma cripto (suelta en el borde azul para mover)');
           }
         };
 

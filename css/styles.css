@@ -135,9 +135,12 @@
     tr.merge-source { opacity: 0.35; }
     tr.merge-valid td { background: rgba(63, 185, 80, 0.28) !important; box-shadow: inset 0 2px 0 var(--green), inset 0 -2px 0 var(--green); }
     tr.merge-invalid td { background: rgba(248, 81, 73, 0.25) !important; box-shadow: inset 0 2px 0 var(--red), inset 0 -2px 0 var(--red); }
+    tr.merge-reorder-top td { box-shadow: inset 0 3px 0 var(--blue) !important; }
+    tr.merge-reorder-bottom td { box-shadow: inset 0 -3px 0 var(--blue) !important; }
     .merge-ghost { position: fixed; z-index: 99999; pointer-events: none; padding: 7px 14px; border-radius: 8px; font-size: 0.8rem; font-weight: 700; color: #e6edf3; background: var(--card); border: 1.5px solid var(--blue); box-shadow: 0 10px 25px rgba(0,0,0,0.65); white-space: nowrap; transform: translate(12px, -50%); transition: border-color 0.12s, background 0.12s, color 0.12s; }
     .merge-ghost.valid { border-color: var(--green); background: #12281c; color: var(--green); }
     .merge-ghost.invalid { border-color: var(--red); background: #2d1416; color: var(--red); }
+    .merge-ghost.reorder { border-color: var(--blue); background: #0d1c2e; color: var(--blue); }
     body.merging-crypto { user-select: none; cursor: grabbing; }
     body.merging-crypto.merge-bad { cursor: not-allowed; }
 
