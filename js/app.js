@@ -533,7 +533,7 @@
         <td class="computed ${isOpp ? 'opp-glow' : ''}" style="font-weight:700;vertical-align:middle"><div style="display:flex;flex-direction:column;align-items:center;justify-content:center"><span>${row.px || 0}</span>${pxBadge}</div></td>
         <td class="computed">${isPend ? dash : m(fU(row.cur))}</td><td class="computed" style="color:var(--blue)">${isPend ? dash : m(fU(row.inv))}</td>
         <td class="computed">${isPend ? dash : fP(row.gl)}</td><td class="computed">${isPend ? dash : (isPrivacyMode ? '••••' : fGain(row.pnl))}</td>
-        <td><div class="action-btns"><button class="icon-btn" onmousedown="openSim('${tid}',${row.id})" title="🛒">🛒</button><button class="icon-btn" onmousedown="openSell('${tid}',${row.id})" title="💸">💸</button>${isCrypto ? `<button class="icon-btn merge-handle" title="${mergeTitle}">⇄</button>` : ''}<button class="icon-btn btn-del" onmousedown="delRow('${tid}',${row.id})" title="✕">✕</button></div></td>
+        <td><div class="action-btns"><button class="icon-btn" onmousedown="openSim('${tid}',${row.id})" title="🛒">🛒</button><button class="icon-btn" onmousedown="openSell('${tid}',${row.id})" title="💸">💸</button>${isCrypto ? `<button class="icon-btn merge-handle" draggable="false" title="${mergeTitle}">⇄</button>` : ''}<button class="icon-btn btn-del" onmousedown="delRow('${tid}',${row.id})" title="✕">✕</button></div></td>
       </tr>`;
     }).join('');
 
@@ -563,6 +563,9 @@
         if (!sourceRow || !srcTicker) return;
 
         e.preventDefault();
+        e.stopPropagation();
+        const startX = e.clientX, startY = e.clientY;
+        let didDrag  = false;
         isMergingCrypto = true;
         sourceTr.classList.add('merge-source');
         document.body.classList.add('merging-crypto');
@@ -584,6 +587,7 @@
         };
 
         const onMove = ev => {
+          if (!didDrag && Math.hypot(ev.clientX - startX, ev.clientY - startY) > 6) didDrag = true;
           ghost.style.left = ev.clientX + 'px';
           ghost.style.top  = ev.clientY + 'px';
           const hit = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('#tbl-cr tbody tr');
@@ -629,6 +633,22 @@
           document.body.classList.remove('merging-crypto', 'merge-bad');
           ghost.remove();
           isMergingCrypto = false;
+
+          if (!didDrag) {
+            const matches = CR.filter(x => x.id !== sourceId && String(x.t || '').trim().toUpperCase() === srcTicker);
+            if (matches.length === 1) {
+              mergeCryptoRows(sourceId, matches[0].id);
+            } else if (matches.length > 1) {
+              showToast(currentUiLang === 'en'
+                ? `Drag ⇄ onto the ${srcTicker} row you want to merge into`
+                : `Arrastra ⇄ sobre la fila de ${srcTicker} con la que quieres fusionar`);
+            } else {
+              showToast(currentUiLang === 'en'
+                ? `No other ${srcTicker} row to merge`
+                : `No hay otra fila de ${srcTicker} para fusionar`);
+            }
+            return;
+          }
 
           if (hadTarget && wasValid && finalTargetId) {
             mergeCryptoRows(sourceId, finalTargetId);

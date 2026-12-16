@@ -1,4 +1,4 @@
-const CACHE_NAME = 'portafolio-pro-v3';
+const CACHE_NAME = 'portafolio-pro-v4';
 const ASSETS = [
   './',
   './index.html',
