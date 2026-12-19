@@ -1017,9 +1017,9 @@
       if (isSynced) {
         const syncedVal = isPrivacyMode ? '••••' : '$' + f(parseFloat(u.usd) || 0);
         return `<tr>
-          <td style="text-align:left;padding-left:10px;font-weight:bold;color:#e6edf3">${u.name} <span title="Sincronizado en tiempo real con Google Sheets" style="font-size:0.7rem">🔗</span></td>
-          <td style="font-weight:bold;color:var(--green)" title="Sincronizado en tiempo real con Google Sheets">${syncedVal}</td>
-          <td style="color:var(--sub);font-size:0.7rem" title="Auto (Google Sheets)">🔒</td>
+          <td style="text-align:left;padding-left:17px;font-weight:bold;color:#e6edf3">${u.name}</td>
+          <td style="font-weight:bold;color:var(--green);font-size:0.85rem" title="Sincronizado automáticamente desde Google Sheets">${syncedVal}</td>
+          <td style="color:var(--sub);font-size:0.7rem;opacity:0.5" title="Sincronizado desde Google Sheets">🔒</td>
         </tr>`;
       }
       const usdVal = isPrivacyMode ? '••••' : u.usd;
@@ -1229,7 +1229,12 @@
       return false;
     }
   }
-  function syncSubAccountsNow() { fetchSubAccountsFromSheet(true); }
+  async function syncSubAccountsNow() {
+    const btn = document.getElementById('btn-sync-sub');
+    if (btn) btn.style.opacity = '0.4';
+    await fetchSubAccountsFromSheet(true);
+    if (btn) btn.style.opacity = '1';
+  }
 
   let pendingPriceRefresh = false;
   let suspendedEditEl     = null;
