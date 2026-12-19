@@ -265,7 +265,7 @@
           TRADES = []; nid = 50;
         }
 
-        fetchSubAccountsFromSheet(false);
+        fetchSubAccountsAuto(false);
         fetchRealTimeData();
         translateUI();
         switchTab(currentView);
@@ -1013,13 +1013,16 @@
 
     tbody.innerHTML = SUB_USERS.map(u => {
       totalUsersUSD += parseFloat(u.usd) || 0;
-      const isSynced = isFinanzas && SHEET_SYNCED_USERS.has(String(u.name || '').trim().toLowerCase());
+      const isSynced = isFinanzas && AUTO_SYNCED_USERS.has(String(u.name || '').trim().toLowerCase());
       if (isSynced) {
         const syncedVal = isPrivacyMode ? '••••' : '$' + f(parseFloat(u.usd) || 0);
+        const srcTip    = String(u.name || '').trim().toLowerCase() === 'eth debt'
+          ? 'Sincronizado automáticamente desde Ether.fi (Optimism on-chain)'
+          : 'Sincronizado automáticamente desde Google Sheets';
         return `<tr>
           <td style="text-align:left;padding-left:17px;font-weight:bold;color:#e6edf3">${u.name}</td>
-          <td style="font-weight:bold;color:var(--green);font-size:0.85rem" title="Sincronizado automáticamente desde Google Sheets">${syncedVal}</td>
-          <td style="color:var(--sub);font-size:0.7rem;opacity:0.5" title="Sincronizado desde Google Sheets">🔒</td>
+          <td style="font-weight:bold;color:var(--green);font-size:0.85rem" title="${srcTip}">${syncedVal}</td>
+          <td style="color:var(--sub);font-size:0.7rem;opacity:0.5" title="${srcTip}">🔒</td>
         </tr>`;
       }
       const usdVal = isPrivacyMode ? '••••' : u.usd;
@@ -1192,18 +1195,45 @@
     }
   }
 
-  const SUB_SHEET_URL      = 'https://script.google.com/macros/s/AKfycbw0hPakzRTMpZoT839yersot7pw6lk3VXNza4eKjQZ82otfBMl4SSRCrSGA7PcmKoQ7/exec?key=finanzas_sub_2026';
-  const SHEET_SYNCED_USERS = new Set(['zura', 'zuro', 'criski', 'mile']);
-  const isFinanzasOwner    = () => (currentUser?.email || '').toLowerCase() === 'finanzasaturitmo@gmail.com' || currentUser?.uid === 'cPTF8koDzfOCbtQ4lQToZ20AwUU2';
+  const SUB_SHEET_URL     = 'https://script.google.com/macros/s/AKfycbw0hPakzRTMpZoT839yersot7pw6lk3VXNza4eKjQZ82otfBMl4SSRCrSGA7PcmKoQ7/exec?key=finanzas_sub_2026';
+  const ETHERFI_LEND_GW   = '0x01F8cDFb1694eA8fE4ED6c38a0fD78d1188E03F4';
+  const ETHERFI_CALLDATA  = '0x5d78650e0000000000000000000000003a33e307df8008e3a92c5b855bba7c4f45d50fb2'; // getAccountData(vault)
+  const OPTIMISM_RPCS     = ['https://mainnet.optimism.io', 'https://optimism-rpc.publicnode.com'];
+  const AUTO_SYNCED_USERS = new Set(['zura', 'zuro', 'criski', 'mile', 'eth debt']);
+  const isFinanzasOwner   = () => (currentUser?.email || '').toLowerCase() === 'finanzasaturitmo@gmail.com' || currentUser?.uid === 'cPTF8koDzfOCbtQ4lQToZ20AwUU2';
 
-  async function fetchSubAccountsFromSheet(showFeedback = false) {
+  async function fetchEtherFiDebtUsd() {
+    const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: ETHERFI_LEND_GW, data: ETHERFI_CALLDATA }, 'latest'] });
+    for (const rpc of OPTIMISM_RPCS) {
+      try {
+        const res = await fetch(rpc, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+        if (!res.ok) continue;
+        const j = await res.json();
+        if (j?.result && j.result.length >= 130) {
+          const hex = j.result.slice(2);
+          return parseFloat((Number(BigInt('0x' + hex.slice(64, 128))) / 1e6).toFixed(2));
+        }
+      } catch (e) { console.warn('Optimism RPC error:', rpc, e); }
+    }
+    return null;
+  }
+
+  async function fetchSubAccountsAuto(showFeedback = false) {
     if (!isFinanzasOwner()) return false;
     try {
-      const res = await fetch(`${SUB_SHEET_URL}&t=${Date.now()}`, { cache: 'no-store' });
-      if (!res.ok) return false;
-      const data = await res.json();
-      if (!data?.ok) return false;
-      const map = { zura: data.Zura, zuro: data.Zuro, criski: data.Criski, mile: data.Mile };
+      const [sheetData, ethDebt] = await Promise.all([
+        fetch(`${SUB_SHEET_URL}&t=${Date.now()}`, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null),
+        fetchEtherFiDebtUsd()
+      ]);
+      const map = {};
+      if (sheetData?.ok) {
+        map.zura   = sheetData.Zura;
+        map.zuro   = sheetData.Zuro;
+        map.criski = sheetData.Criski;
+        map.mile   = sheetData.Mile;
+      }
+      if (typeof ethDebt === 'number' && !isNaN(ethDebt)) map['eth debt'] = ethDebt;
+
       let changed = false;
       SUB_USERS.forEach(u => {
         const key = String(u.name || '').trim().toLowerCase();
@@ -1221,18 +1251,23 @@
         clearTimeout(saveTimeout);
         saveTimeout = setTimeout(saveDataToFirebase, 1500);
       }
-      if (showFeedback) showToast(currentUiLang === 'en' ? '✅ Sub-accounts synced from Google Sheets' : '✅ Sub-cuentas sincronizadas con Google Sheets');
-      return true;
+      const ok = !!(sheetData?.ok || ethDebt !== null);
+      if (showFeedback) {
+        showToast(ok
+          ? (currentUiLang === 'en' ? '✅ Sub-accounts & Ether.fi debt synced' : '✅ Sub-cuentas y deuda Ether.fi sincronizadas')
+          : (currentUiLang === 'en' ? '❌ Error syncing sub-accounts' : '❌ Error sincronizando sub-cuentas'));
+      }
+      return ok;
     } catch (e) {
-      console.warn('Sheet sub-accounts sync error:', e);
-      if (showFeedback) showToast(currentUiLang === 'en' ? '❌ Error syncing Google Sheets' : '❌ Error sincronizando con Google Sheets');
+      console.warn('Sub-accounts auto sync error:', e);
+      if (showFeedback) showToast(currentUiLang === 'en' ? '❌ Error syncing sub-accounts' : '❌ Error sincronizando sub-cuentas');
       return false;
     }
   }
   async function syncSubAccountsNow() {
     const btn = document.getElementById('btn-sync-sub');
     if (btn) btn.style.opacity = '0.4';
-    await fetchSubAccountsFromSheet(true);
+    await fetchSubAccountsAuto(true);
     if (btn) btn.style.opacity = '1';
   }
 
@@ -1338,7 +1373,7 @@
       }
     };
 
-    try { await Promise.all([ fetchSubAccountsFromSheet(), ...SW.filter(r => r.t).map(fetchStockPrice), ...XT.filter(r => r.t).map(fetchStockPrice), ...CR.filter(r => r.t).map(fetchCryptoPrice) ]); } catch (e) {}
+    try { await Promise.all([ fetchSubAccountsAuto(false), ...SW.filter(r => r.t).map(fetchStockPrice), ...XT.filter(r => r.t).map(fetchStockPrice), ...CR.filter(r => r.t).map(fetchCryptoPrice) ]); } catch (e) {}
     if (isUserEditing() || !document.hasFocus()) { pendingPriceRefresh = true; return; }
     recalc(false);
   }
