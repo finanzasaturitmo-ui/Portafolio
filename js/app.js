@@ -1006,14 +1006,18 @@
     const tbody = document.getElementById('sub-tbody');
     let totalUsersUSD = 0;
 
+    const isFinanzas = currentUser?.email === 'finanzasaturitmo@gmail.com';
     tbody.innerHTML = SUB_USERS.map(u => {
       totalUsersUSD += parseFloat(u.usd) || 0;
-      const usdVal = isPrivacyMode ? '••••' : u.usd;
+      const isSynced = isFinanzas && SHEET_SYNCED_USERS.has(String(u.name || '').trim().toLowerCase());
+      const usdVal = isPrivacyMode ? '••••' : (isSynced ? Number(u.usd || 0).toFixed(2) : u.usd);
       const formula = u.usdExpr ? u.usdExpr.replace(/'/g, "\\'") : u.usd;
+      const syncAttr = isSynced ? `readonly title="Sincronizado en tiempo real con Google Sheets"` : (isPrivacyMode ? 'readonly' : '');
+      const syncBorder = isSynced ? 'border-color:#3fb95066;color:var(--green)' : 'color:var(--blue)';
       
       return `<tr>
           <td style="text-align:left;padding-left:10px"><input class="ci" style="width:100px;text-align:left;font-weight:bold;border:none;background:transparent" value="${u.name}" onfocus="this.dataset.editing='1'" onblur="if(!document.hasFocus())return;delete this.dataset.editing;updSub(${u.id},'name',this.value)" onkeyup="if(event.key==='Enter')this.blur()"></td>
-          <td><input type="text" class="ci" style="width:100px;font-weight:bold;color:var(--blue)" value="${usdVal}" ${isPrivacyMode ? 'readonly' : ''} onfocus="if(!isPrivacyMode && !this.dataset.editing){this.dataset.editing='1';this.value='${formula}';}" onblur="if(!document.hasFocus())return;delete this.dataset.editing;updSub(${u.id},'usd',this.value)" onkeyup="if(event.key==='Enter')this.blur()"></td>
+          <td><input type="text" class="ci" style="width:100px;font-weight:bold;${syncBorder}" value="${usdVal}" ${syncAttr} onfocus="if(!isPrivacyMode && !${isSynced} && !this.dataset.editing){this.dataset.editing='1';this.value='${formula}';}" onblur="if(!document.hasFocus() || ${isSynced})return;delete this.dataset.editing;updSub(${u.id},'usd',this.value)" onkeyup="if(event.key==='Enter')this.blur()">${isSynced ? ' <span title="Google Sheets" style="font-size:0.7rem">🔗</span>' : ''}</td>
           <td><button class="icon-btn btn-del" onmousedown="delSub(${u.id})" title="Eliminar">✕</button></td>
         </tr>`;
     }).join('');
@@ -1179,6 +1183,28 @@
     }
   }
 
+  const SUB_SHEET_URL      = 'https://script.google.com/macros/s/AKfycbw0hPakzRTMpZoT839yersot7pw6lk3VXNza4eKjQZ82otfBMl4SSRCrSGA7PcmKoQ7/exec?key=finanzas_sub_2026';
+  const SHEET_SYNCED_USERS = new Set(['zura', 'zuro', 'criski', 'mile']);
+
+  async function fetchSubAccountsFromSheet() {
+    if (currentUser?.email !== 'finanzasaturitmo@gmail.com') return;
+    try {
+      const res = await fetch(SUB_SHEET_URL);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data?.ok) return;
+      const map = { zura: data.Zura, zuro: data.Zuro, criski: data.Criski, mile: data.Mile };
+      SUB_USERS.forEach(u => {
+        const key = String(u.name || '').trim().toLowerCase();
+        if (key in map && typeof map[key] === 'number' && !isNaN(map[key])) {
+          const val = parseFloat(map[key].toFixed(2));
+          u.usd = val;
+          u.usdExpr = String(val);
+        }
+      });
+    } catch (e) { console.warn('Sheet sub-accounts sync error:', e); }
+  }
+
   let pendingPriceRefresh = false;
   let suspendedEditEl     = null;
   const isUserEditing = () => {
@@ -1281,7 +1307,7 @@
       }
     };
 
-    try { await Promise.all([ ...SW.filter(r => r.t).map(fetchStockPrice), ...XT.filter(r => r.t).map(fetchStockPrice), ...CR.filter(r => r.t).map(fetchCryptoPrice) ]); } catch (e) {}
+    try { await Promise.all([ fetchSubAccountsFromSheet(), ...SW.filter(r => r.t).map(fetchStockPrice), ...XT.filter(r => r.t).map(fetchStockPrice), ...CR.filter(r => r.t).map(fetchCryptoPrice) ]); } catch (e) {}
     if (isUserEditing() || !document.hasFocus()) { pendingPriceRefresh = true; return; }
     recalc(false);
   }
