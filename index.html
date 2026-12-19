@@ -18,7 +18,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-database-compat.js"></script>
 
-  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/styles.css?v=20261219b" />
 </head>
 <body>
 
@@ -175,7 +175,10 @@
         </div>
 
         <div class="sum-box" id="sub-accounts-panel" style="display:none; margin-top:15px;">
-          <div class="box-title">👥 Sub-Cuentas Cripto (Aisladas)</div>
+          <div class="box-title" style="justify-content:space-between">
+            <span>👥 Sub-Cuentas Cripto (Aisladas)</span>
+            <button id="btn-sync-sub" class="icon-btn" style="font-size:0.85rem;color:var(--green);display:none" onclick="syncSubAccountsNow()" title="Sincronizar con Google Sheets">🔄</button>
+          </div>
           <div class="tbl-wrap">
             <table id="tbl-sub">
               <thead>
@@ -314,6 +317,6 @@
     <p id="lbl_loading_desc" style="color:var(--sub);text-align:center;max-width:300px">La Inteligencia Artificial está analizando tus activos y redactando tus insights.</p>
   </div>
 
-  <script src="js/app.js"></script>
+  <script src="js/app.js?v=20261219b"></script>
 </body>
 </html>

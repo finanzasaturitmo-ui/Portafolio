@@ -265,6 +265,7 @@
           TRADES = []; nid = 50;
         }
 
+        fetchSubAccountsFromSheet(false);
         fetchRealTimeData();
         translateUI();
         switchTab(currentView);
@@ -1006,18 +1007,26 @@
     const tbody = document.getElementById('sub-tbody');
     let totalUsersUSD = 0;
 
-    const isFinanzas = currentUser?.email === 'finanzasaturitmo@gmail.com';
+    const isFinanzas = isFinanzasOwner();
+    const syncBtn = document.getElementById('btn-sync-sub');
+    if (syncBtn) syncBtn.style.display = isFinanzas ? 'inline-block' : 'none';
+
     tbody.innerHTML = SUB_USERS.map(u => {
       totalUsersUSD += parseFloat(u.usd) || 0;
       const isSynced = isFinanzas && SHEET_SYNCED_USERS.has(String(u.name || '').trim().toLowerCase());
-      const usdVal = isPrivacyMode ? '••••' : (isSynced ? Number(u.usd || 0).toFixed(2) : u.usd);
+      if (isSynced) {
+        const syncedVal = isPrivacyMode ? '••••' : '$' + f(parseFloat(u.usd) || 0);
+        return `<tr>
+          <td style="text-align:left;padding-left:10px;font-weight:bold;color:#e6edf3">${u.name} <span title="Sincronizado en tiempo real con Google Sheets" style="font-size:0.7rem">🔗</span></td>
+          <td style="font-weight:bold;color:var(--green)" title="Sincronizado en tiempo real con Google Sheets">${syncedVal}</td>
+          <td style="color:var(--sub);font-size:0.7rem" title="Auto (Google Sheets)">🔒</td>
+        </tr>`;
+      }
+      const usdVal = isPrivacyMode ? '••••' : u.usd;
       const formula = u.usdExpr ? u.usdExpr.replace(/'/g, "\\'") : u.usd;
-      const syncAttr = isSynced ? `readonly title="Sincronizado en tiempo real con Google Sheets"` : (isPrivacyMode ? 'readonly' : '');
-      const syncBorder = isSynced ? 'border-color:#3fb95066;color:var(--green)' : 'color:var(--blue)';
-      
       return `<tr>
           <td style="text-align:left;padding-left:10px"><input class="ci" style="width:100px;text-align:left;font-weight:bold;border:none;background:transparent" value="${u.name}" onfocus="this.dataset.editing='1'" onblur="if(!document.hasFocus())return;delete this.dataset.editing;updSub(${u.id},'name',this.value)" onkeyup="if(event.key==='Enter')this.blur()"></td>
-          <td><input type="text" class="ci" style="width:100px;font-weight:bold;${syncBorder}" value="${usdVal}" ${syncAttr} onfocus="if(!isPrivacyMode && !${isSynced} && !this.dataset.editing){this.dataset.editing='1';this.value='${formula}';}" onblur="if(!document.hasFocus() || ${isSynced})return;delete this.dataset.editing;updSub(${u.id},'usd',this.value)" onkeyup="if(event.key==='Enter')this.blur()">${isSynced ? ' <span title="Google Sheets" style="font-size:0.7rem">🔗</span>' : ''}</td>
+          <td><input type="text" class="ci" style="width:100px;font-weight:bold;color:var(--blue)" value="${usdVal}" ${isPrivacyMode ? 'readonly' : ''} onfocus="if(!isPrivacyMode && !this.dataset.editing){this.dataset.editing='1';this.value='${formula}';}" onblur="if(!document.hasFocus())return;delete this.dataset.editing;updSub(${u.id},'usd',this.value)" onkeyup="if(event.key==='Enter')this.blur()"></td>
           <td><button class="icon-btn btn-del" onmousedown="delSub(${u.id})" title="Eliminar">✕</button></td>
         </tr>`;
     }).join('');
@@ -1185,25 +1194,42 @@
 
   const SUB_SHEET_URL      = 'https://script.google.com/macros/s/AKfycbw0hPakzRTMpZoT839yersot7pw6lk3VXNza4eKjQZ82otfBMl4SSRCrSGA7PcmKoQ7/exec?key=finanzas_sub_2026';
   const SHEET_SYNCED_USERS = new Set(['zura', 'zuro', 'criski', 'mile']);
+  const isFinanzasOwner    = () => (currentUser?.email || '').toLowerCase() === 'finanzasaturitmo@gmail.com' || currentUser?.uid === 'cPTF8koDzfOCbtQ4lQToZ20AwUU2';
 
-  async function fetchSubAccountsFromSheet() {
-    if (currentUser?.email !== 'finanzasaturitmo@gmail.com') return;
+  async function fetchSubAccountsFromSheet(showFeedback = false) {
+    if (!isFinanzasOwner()) return false;
     try {
-      const res = await fetch(SUB_SHEET_URL);
-      if (!res.ok) return;
+      const res = await fetch(`${SUB_SHEET_URL}&t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) return false;
       const data = await res.json();
-      if (!data?.ok) return;
+      if (!data?.ok) return false;
       const map = { zura: data.Zura, zuro: data.Zuro, criski: data.Criski, mile: data.Mile };
+      let changed = false;
       SUB_USERS.forEach(u => {
         const key = String(u.name || '').trim().toLowerCase();
         if (key in map && typeof map[key] === 'number' && !isNaN(map[key])) {
           const val = parseFloat(map[key].toFixed(2));
-          u.usd = val;
-          u.usdExpr = String(val);
+          if (u.usd !== val) { u.usd = val; u.usdExpr = String(val); changed = true; }
         }
       });
-    } catch (e) { console.warn('Sheet sub-accounts sync error:', e); }
+      if (changed) {
+        if (!isUserEditing()) {
+          renderSubAccounts(); renderCards(); renderSummary();
+        } else {
+          pendingPriceRefresh = true;
+        }
+        clearTimeout(saveTimeout);
+        saveTimeout = setTimeout(saveDataToFirebase, 1500);
+      }
+      if (showFeedback) showToast(currentUiLang === 'en' ? '✅ Sub-accounts synced from Google Sheets' : '✅ Sub-cuentas sincronizadas con Google Sheets');
+      return true;
+    } catch (e) {
+      console.warn('Sheet sub-accounts sync error:', e);
+      if (showFeedback) showToast(currentUiLang === 'en' ? '❌ Error syncing Google Sheets' : '❌ Error sincronizando con Google Sheets');
+      return false;
+    }
   }
+  function syncSubAccountsNow() { fetchSubAccountsFromSheet(true); }
 
   let pendingPriceRefresh = false;
   let suspendedEditEl     = null;
