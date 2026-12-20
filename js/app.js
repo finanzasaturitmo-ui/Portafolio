@@ -1195,44 +1195,26 @@
     }
   }
 
-  const SUB_SHEET_URL     = 'https://script.google.com/macros/s/AKfycbw0hPakzRTMpZoT839yersot7pw6lk3VXNza4eKjQZ82otfBMl4SSRCrSGA7PcmKoQ7/exec?key=finanzas_sub_2026';
-  const ETHERFI_LEND_GW   = '0x01F8cDFb1694eA8fE4ED6c38a0fD78d1188E03F4';
-  const ETHERFI_CALLDATA  = '0x5d78650e0000000000000000000000003a33e307df8008e3a92c5b855bba7c4f45d50fb2'; // getAccountData(vault)
-  const OPTIMISM_RPCS     = ['https://mainnet.optimism.io', 'https://optimism-rpc.publicnode.com'];
+  const SUB_SYNC_URL      = 'https://us-central1-mi-portafolio-cristhian.cloudfunctions.net/syncSubAccounts';
   const AUTO_SYNCED_USERS = new Set(['zura', 'zuro', 'criski', 'mile', 'eth debt']);
   const isFinanzasOwner   = () => (currentUser?.email || '').toLowerCase() === 'finanzasaturitmo@gmail.com' || currentUser?.uid === 'cPTF8koDzfOCbtQ4lQToZ20AwUU2';
-
-  async function fetchEtherFiDebtUsd() {
-    const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: ETHERFI_LEND_GW, data: ETHERFI_CALLDATA }, 'latest'] });
-    for (const rpc of OPTIMISM_RPCS) {
-      try {
-        const res = await fetch(rpc, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
-        if (!res.ok) continue;
-        const j = await res.json();
-        if (j?.result && j.result.length >= 130) {
-          const hex = j.result.slice(2);
-          return parseFloat((Number(BigInt('0x' + hex.slice(64, 128))) / 1e6).toFixed(2));
-        }
-      } catch (e) { console.warn('Optimism RPC error:', rpc, e); }
-    }
-    return null;
-  }
 
   async function fetchSubAccountsAuto(showFeedback = false) {
     if (!isFinanzasOwner()) return false;
     try {
-      const [sheetData, ethDebt] = await Promise.all([
-        fetch(`${SUB_SHEET_URL}&t=${Date.now()}`, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null),
-        fetchEtherFiDebtUsd()
-      ]);
-      const map = {};
-      if (sheetData?.ok) {
-        map.zura   = sheetData.Zura;
-        map.zuro   = sheetData.Zuro;
-        map.criski = sheetData.Criski;
-        map.mile   = sheetData.Mile;
-      }
-      if (typeof ethDebt === 'number' && !isNaN(ethDebt)) map['eth debt'] = ethDebt;
+      const idToken = await currentUser.getIdToken();
+      const res     = await fetch(SUB_SYNC_URL, { method: 'GET', headers: { Authorization: `Bearer ${idToken}` } });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (!data?.ok) throw new Error('Sync failed');
+
+      const map = {
+        zura:       data.Zura,
+        zuro:       data.Zuro,
+        criski:     data.Criski,
+        mile:       data.Mile,
+        'eth debt': data.ethDebt
+      };
 
       let changed = false;
       SUB_USERS.forEach(u => {
@@ -1251,13 +1233,10 @@
         clearTimeout(saveTimeout);
         saveTimeout = setTimeout(saveDataToFirebase, 1500);
       }
-      const ok = !!(sheetData?.ok || ethDebt !== null);
       if (showFeedback) {
-        showToast(ok
-          ? (currentUiLang === 'en' ? '✅ Sub-accounts & Ether.fi debt synced' : '✅ Sub-cuentas y deuda Ether.fi sincronizadas')
-          : (currentUiLang === 'en' ? '❌ Error syncing sub-accounts' : '❌ Error sincronizando sub-cuentas'));
+        showToast(currentUiLang === 'en' ? '✅ Sub-accounts & Ether.fi debt synced' : '✅ Sub-cuentas y deuda Ether.fi sincronizadas');
       }
-      return ok;
+      return true;
     } catch (e) {
       console.warn('Sub-accounts auto sync error:', e);
       if (showFeedback) showToast(currentUiLang === 'en' ? '❌ Error syncing sub-accounts' : '❌ Error sincronizando sub-cuentas');
