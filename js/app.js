@@ -1411,15 +1411,20 @@
   function toggleAllAssets(checked) { document.querySelectorAll('.modal-asset-row').forEach(row => { if (row.style.display !== 'none') row.querySelector('.chk-asset-item').checked = checked; }); }
 
   async function pedirReporte(tipo) {
+    if (!isFinanzasOwner()) { showToast(currentUiLang === 'en' ? '⛔ Unauthorized' : '⛔ No autorizado'); return; }
     const selected = Array.from(document.querySelectorAll('.chk-asset-item:checked')).map(c => c.value);
     if (selected.length === 0) { showToast(currentUiLang === 'en' ? '⚠️ Select at least one asset' : '⚠️ Selecciona al menos un activo'); return; }
     const selectedLang = document.getElementById('repLangSelect').value; closeAssetModal(); const loadingScreen = document.getElementById('pdfLoading'); loadingScreen.style.display = 'flex';
     try {
+      const idToken = await currentUser.getIdToken();
       let url = `${PDF_FUNCTION_URL}?lang=${selectedLang}&start=${repStart}&end=${repEnd}`;
       if (tipo === 'historial') url += `&assets=${encodeURIComponent(selected.join(','))}`;
-      await fetch(url, { method: 'GET', mode: 'no-cors' });
-      setTimeout(() => { loadingScreen.style.display = 'none'; const msg = tipo === 'completo' ? (currentUiLang === 'en' ? '✅ Full Report processing! Check Telegram.' : '✅ ¡Reporte Completo en proceso! Revisa Telegram.') : (currentUiLang === 'en' ? '✅ History processing! Check Telegram.' : '✅ ¡Historial en proceso! Revisa Telegram.'); showToast(msg); }, 2500);
-    } catch (error) { loadingScreen.style.display = 'none'; showToast(currentUiLang === 'en' ? '❌ Network error.' : '❌ Error de red.'); }
+      const res = await fetch(url, { method: 'GET', headers: { Authorization: `Bearer ${idToken}` } });
+      loadingScreen.style.display = 'none';
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const msg = tipo === 'completo' ? (currentUiLang === 'en' ? '✅ Full Report sent! Check Telegram.' : '✅ ¡Reporte Completo enviado! Revisa Telegram.') : (currentUiLang === 'en' ? '✅ History sent! Check Telegram.' : '✅ ¡Historial enviado! Revisa Telegram.');
+      showToast(msg);
+    } catch (error) { loadingScreen.style.display = 'none'; showToast(currentUiLang === 'en' ? '❌ Error generating report.' : '❌ Error generando reporte.'); }
   }
   // Register PWA Service Worker
   if ('serviceWorker' in navigator) {
