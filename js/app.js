@@ -31,8 +31,11 @@
   let TRADES           = [];
   let nid              = 1;
 
-  let skInvVal  = 14613200;
-  let skCurVal  = 12627217;
+  let skInvVal   = 14613200;
+  let skCurVal   = 12627217;
+  let skUnitsVal = 4006.557016;
+  let skUnitPx   = 0;
+  let skUnitDate = '';
   let oppStocks = 10;
   let oppCrypto = 20;
 
@@ -247,6 +250,9 @@
           if (d.rate)  document.getElementById('rateInput').value = d.rate;
           if (d.skInv) skInvVal = parseFloat(d.skInv);
           if (d.skCur) skCurVal = parseFloat(d.skCur);
+          if (d.skUnits !== undefined && d.skUnits !== null) skUnitsVal = parseFloat(d.skUnits) || 0;
+          if (d.skUnitPx) skUnitPx = parseFloat(d.skUnitPx) || 0;
+          if (d.skUnitDate) skUnitDate = String(d.skUnitDate);
 
           fetch('https://economia.awesomeapi.com.br/json/last/USD-COP')
             .then(r => r.json()).then(data => { if (data?.USDCOP) document.getElementById('rateInput').value = parseFloat(data.USDCOP.bid).toFixed(2); }).catch(() => {});
@@ -279,7 +285,7 @@
     if (!currentUser) return;
     db.ref('users/' + currentUser.uid).update({
       SW, XT, CR, sub_users: SUB_USERS, selected_stables: SELECTED_STABLES, transactions: TRADES,
-      rate: document.getElementById('rateInput').value, oppStocks, oppCrypto, skInv: skInvVal, skCur: skCurVal, ts: new Date().toISOString()
+      rate: document.getElementById('rateInput').value, oppStocks, oppCrypto, skInv: skInvVal, skCur: skCurVal, skUnits: skUnitsVal, skUnitPx, skUnitDate, ts: new Date().toISOString()
     }).then(() => {
       document.getElementById('lastSaved').textContent = (currentUiLang === 'en' ? 'Cloud synced: ' : 'Nube sincronizada: ') + new Date().toLocaleTimeString('es-CO');
     }).catch(err => {
@@ -308,7 +314,7 @@
   let historyArr = []; let historyIndex = -1;
 
   function saveStateToHistory() {
-    const snapshot = JSON.stringify({ SW, XT, CR, TRADES, rate: document.getElementById('rateInput').value, oppStocks, oppCrypto, skInv: skInvVal, skCur: skCurVal });
+    const snapshot = JSON.stringify({ SW, XT, CR, TRADES, rate: document.getElementById('rateInput').value, oppStocks, oppCrypto, skInv: skInvVal, skCur: skCurVal, skUnits: skUnitsVal });
     if (historyIndex >= 0 && historyArr[historyIndex] === snapshot) return;
     if (historyIndex < historyArr.length - 1) historyArr = historyArr.slice(0, historyIndex + 1);
     historyArr.push(snapshot);
@@ -334,6 +340,8 @@
     document.querySelectorAll('.opp-stocks').forEach(el => el.value = oppStocks);
     document.querySelectorAll('.opp-crypto').forEach(el => el.value = oppCrypto);
     skInvVal = p.skInv; skCurVal = p.skCur;
+    if (p.skUnits !== undefined) skUnitsVal = parseFloat(p.skUnits) || 0;
+    if (skUnitPx > 0) skCurVal = Math.round(skUnitsVal * skUnitPx * 100) / 100;
     recalc(false);
   }
 
@@ -353,8 +361,33 @@
     }
   });
 
-  function skFocus(el) { if (el.dataset.editing) return; el.dataset.editing = '1'; saveStateToHistory(); el.value = el.id === 'skInv' ? skInvVal : skCurVal; }
-  function skBlur(el, type) { if (!document.hasFocus()) return; delete el.dataset.editing; const raw = parseFloat(String(el.value).replace(/\./g, '')) || 0; if (type === 'inv') skInvVal = raw; else skCurVal = raw; recalc(); }
+  function parseLocaleNum(v) {
+    let s = String(v).trim().replace(/\s+/g, '');
+    if (s.includes(',') && s.includes('.')) {
+      s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+    } else if (s.includes(',')) {
+      s = s.replace(',', '.');
+    }
+    return parseFloat(s) || 0;
+  }
+  function skFocus(el) {
+    if (el.dataset.editing) return;
+    el.dataset.editing = '1';
+    saveStateToHistory();
+    el.value = el.id === 'skInv' ? skInvVal : el.id === 'skUnits' ? skUnitsVal : skCurVal;
+  }
+  function skBlur(el, type) {
+    if (!document.hasFocus()) return;
+    delete el.dataset.editing;
+    if (type === 'units') {
+      skUnitsVal = Math.max(0, parseLocaleNum(el.value));
+      if (skUnitPx > 0) skCurVal = Math.round(skUnitsVal * skUnitPx * 100) / 100;
+    } else {
+      const raw = parseFloat(String(el.value).replace(/\./g, '')) || 0;
+      if (type === 'inv') skInvVal = raw; else skCurVal = raw;
+    }
+    recalc();
+  }
   function updateOpp(tab, val) { if (!document.hasFocus()) return; saveStateToHistory(); const v = rv(val); if (tab === 'stocks') { oppStocks = v; document.querySelectorAll('.opp-stocks').forEach(el => el.value = v); } else { oppCrypto = v; document.querySelectorAll('.opp-crypto').forEach(el => el.value = v); } recalc(); }
 
   function calc(row) {
@@ -1126,7 +1159,23 @@
       if (skInvVal <= 0) skInvVal = 14613200;
       const skI_USD = skInvVal / rt, skC_USD = skCurVal / rt;
       const tI_USD = sI + xI + skI_USD, tC_USD = sC + xC + skC_USD; const tI_COP = (sI + xI) * rt + skInvVal; const tC_COP = (sC + xC) * rt + skCurVal;
-      const skPnl = skCurVal - skInvVal; const skRet = skInvVal > 0 ? (skPnl / skInvVal) * 100 : 0; const copFmt = n => new Intl.NumberFormat('es-CO').format(n);
+      const skPnl = skCurVal - skInvVal; const skRet = skInvVal > 0 ? (skPnl / skInvVal) * 100 : 0; const copFmt = n => new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 }).format(n);
+      const isOwner   = isFinanzasOwner();
+      const autoSkInv = isOwner;
+      const autoSkCur = isOwner && skUnitPx > 0;
+      const unitsFmt  = new Intl.NumberFormat('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 6 }).format(skUnitsVal);
+      const lblUnits  = currentUiLang === 'en' ? 'Units (BTC)' : 'Unidades (BTC)';
+      const unitInfo  = skUnitPx > 0
+        ? (currentUiLang === 'en' ? `Unit: $${f(skUnitPx, 2)}${skUnitDate ? ` (${skUnitDate})` : ''}` : `Unidad: $${f(skUnitPx, 2)}${skUnitDate ? ` (${skUnitDate})` : ''}`)
+        : (currentUiLang === 'en' ? 'Syncing unit price...' : 'Sincronizando valor unidad...');
+
+      const skCapBox = autoSkInv
+        ? `<div class="sk-edit-input" style="display:flex;align-items:center;justify-content:flex-end;cursor:default;color:#e6edf3" title="${currentUiLang === 'en' ? 'Synced automatically from Google Sheets' : 'Sincronizado automáticamente desde Google Sheets'}"><span class="sk-edit-badge">COP</span>${isPrivacyMode ? '••••' : copFmt(skInvVal)}</div>`
+        : `<div class="sk-edit-group"><span class="sk-edit-badge">COP</span><input class="sk-edit-input" id="skInv" value="${isPrivacyMode ? '••••' : copFmt(skInvVal)}" ${isPrivacyMode ? 'readonly' : ''} onfocus="skFocus(this)" onblur="skBlur(this,'inv')" onkeyup="if(event.key==='Enter')this.blur()"></div>`;
+
+      const skCurBox = autoSkCur
+        ? `<div class="sk-edit-input" style="display:flex;align-items:center;justify-content:flex-end;cursor:default;color:var(--green);border-color:#3fb95044" title="${currentUiLang === 'en' ? 'Calculated from Units × SFC unit price' : 'Calculado: Unidades × valor unidad Superfinanciera'}"><span class="sk-edit-badge">COP</span>${isPrivacyMode ? '••••' : copFmt(skCurVal)}</div>`
+        : `<div class="sk-edit-group"><span class="sk-edit-badge">COP</span><input class="sk-edit-input" id="skCur" value="${isPrivacyMode ? '••••' : copFmt(skCurVal)}" ${isPrivacyMode ? 'readonly' : ''} onfocus="skFocus(this)" onblur="skBlur(this,'cur')" onkeyup="if(event.key==='Enter')this.blur()"></div>`;
 
       document.getElementById('sum-content').innerHTML = `
         <div class="sum-grid">
@@ -1134,10 +1183,14 @@
           <div class="sum-card"><div style="font-size:.65rem;color:var(--sub);margin-bottom:8px;text-transform:uppercase;letter-spacing:1px">🇪🇺 XTB Europe</div><div style="display:flex;justify-content:space-between;margin-bottom:4px"><span style="font-size:.75rem;color:var(--sub)">${D.inv}</span><span style="font-size:.8rem;font-weight:600">${m('$' + f(xI))}</span></div><div style="display:flex;justify-content:space-between"><span style="font-size:.75rem;color:var(--sub)">${D.act}</span><span style="font-size:.8rem;font-weight:600" class="b">${m(fU(xC))}</span></div></div>
         </div>
         <div class="sk-panel">
-          <div class="sk-hdr"><div class="sk-title-badge">${D.sk}</div></div>
-          <div class="sk-grid">
-            <div><label style="font-size:.7rem;color:var(--sub)">${D.skCap}</label><div class="sk-edit-group"><span class="sk-edit-badge">COP</span><input class="sk-edit-input" id="skInv" value="${isPrivacyMode ? '••••' : copFmt(skInvVal)}" ${isPrivacyMode ? 'readonly' : ''} onfocus="skFocus(this)" onblur="skBlur(this,'inv')" onkeyup="if(event.key==='Enter')this.blur()"></div><div style="font-size:.65rem;color:var(--sub);text-align:right;margin-top:3px">≈ ${m('$' + f(skI_USD))} USD</div></div>
-            <div><label style="font-size:.7rem;color:var(--sub)">${D.skCur}</label><div class="sk-edit-group"><span class="sk-edit-badge">COP</span><input class="sk-edit-input" id="skCur" value="${isPrivacyMode ? '••••' : copFmt(skCurVal)}" ${isPrivacyMode ? 'readonly' : ''} onfocus="skFocus(this)" onblur="skBlur(this,'cur')" onkeyup="if(event.key==='Enter')this.blur()"></div><div style="font-size:.65rem;color:var(--sub);text-align:right;margin-top:3px">≈ ${m(fU(skC_USD))} USD</div></div>
+          <div class="sk-hdr">
+            <div class="sk-title-badge">${D.sk}</div>
+            ${isOwner ? `<button class="icon-btn" style="font-size:0.8rem;color:var(--green);padding:2px 6px;border:1px solid #3fb95044;border-radius:6px;background:#3fb95012" onclick="syncSubAccountsNow()" title="${currentUiLang === 'en' ? 'Sync Skandia & sub-accounts' : 'Actualizar Skandia y sub-cuentas'}">🔄</button>` : ''}
+          </div>
+          <div class="sk-grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+            <div><label style="font-size:.7rem;color:var(--sub)">${D.skCap}</label><div class="sk-edit-group">${skCapBox}</div><div style="font-size:.65rem;color:var(--sub);text-align:right;margin-top:3px">≈ ${m('$' + f(skI_USD))} USD</div></div>
+            <div><label style="font-size:.7rem;color:var(--sub)">${lblUnits}</label><div class="sk-edit-group"><span class="sk-edit-badge">UND</span><input class="sk-edit-input" id="skUnits" value="${isPrivacyMode ? '••••' : unitsFmt}" ${isPrivacyMode ? 'readonly' : ''} onfocus="skFocus(this)" onblur="skBlur(this,'units')" onkeyup="if(event.key==='Enter')this.blur()"></div><div style="font-size:.65rem;color:var(--sub);text-align:right;margin-top:3px">${m(unitInfo)}</div></div>
+            <div><label style="font-size:.7rem;color:var(--sub)">${D.skCur}</label><div class="sk-edit-group">${skCurBox}</div><div style="font-size:.65rem;color:var(--sub);text-align:right;margin-top:3px">≈ ${m(fU(skC_USD))} USD</div></div>
           </div>
           <div style="margin-top:12px;padding-top:12px;border-top:1px solid #3fb95022;display:flex;justify-content:space-between;align-items:center"><span style="font-size:.7rem;color:var(--sub)">${D.skRet}</span><span style="font-size:.8rem;font-weight:700" class="${skPnl >= 0 ? 'g' : 'r'}">${isPrivacyMode ? '••••' : (skPnl >= 0 ? '+' : '-') + ' ' + fCOP(Math.abs(skPnl))} (${skRet >= 0 ? '+' : ''}${f(skRet, 2)}%)</span></div>
         </div>
@@ -1224,6 +1277,20 @@
           if (u.usd !== val) { u.usd = val; u.usdExpr = String(val); changed = true; }
         }
       });
+      if (typeof data.skandiaInv === 'number' && !isNaN(data.skandiaInv) && data.skandiaInv > 0) {
+        const inv = Math.round(data.skandiaInv * 100) / 100;
+        if (Math.abs(skInvVal - inv) > 0.01) { skInvVal = inv; changed = true; }
+      }
+      if (typeof data.skandiaUnitPx === 'number' && !isNaN(data.skandiaUnitPx) && data.skandiaUnitPx > 0) {
+        const newDate = String(data.skandiaUnitDate || '');
+        const newCur  = Math.round(skUnitsVal * data.skandiaUnitPx * 100) / 100;
+        if (skUnitPx !== data.skandiaUnitPx || skUnitDate !== newDate || Math.abs(skCurVal - newCur) > 0.01) {
+          skUnitPx   = data.skandiaUnitPx;
+          skUnitDate = newDate;
+          skCurVal   = newCur;
+          changed    = true;
+        }
+      }
       if (changed) {
         if (!isUserEditing()) {
           renderSubAccounts(); renderCards(); renderSummary();
@@ -1234,7 +1301,7 @@
         saveTimeout = setTimeout(saveDataToFirebase, 1500);
       }
       if (showFeedback) {
-        showToast(currentUiLang === 'en' ? '✅ Sub-accounts & Ether.fi debt synced' : '✅ Sub-cuentas y deuda Ether.fi sincronizadas');
+        showToast(currentUiLang === 'en' ? '✅ Sub-accounts, Ether.fi & Skandia synced' : '✅ Sub-cuentas, Ether.fi y Skandia sincronizados');
       }
       return true;
     } catch (e) {
