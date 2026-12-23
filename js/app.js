@@ -1201,6 +1201,11 @@
         ? `<div style="font-size:1.1rem;font-weight:800;color:var(--green);padding:4px 0;text-align:left" title="${currentUiLang === 'en' ? 'Calculated from Units × SFC unit price' : 'Calculado: Unidades × valor unidad Superfinanciera'}">${isPrivacyMode ? '••••' : '$' + copFmt(skCurVal) + ' <span style="font-size:0.7rem;font-weight:600;color:var(--sub)">COP</span>'}</div>`
         : `<div class="sk-edit-group"><span class="sk-edit-badge">COP</span><input class="sk-edit-input" id="skCur" value="${isPrivacyMode ? '••••' : copFmt(skCurVal)}" ${isPrivacyMode ? 'readonly' : ''} onfocus="skFocus(this)" onblur="skBlur(this,'cur')" onkeyup="if(event.key==='Enter')this.blur()"></div>`;
 
+      const skAvgCOP  = skUnitsVal > 0 ? skInvVal / skUnitsVal : 0;
+      const skAvgUSD  = skAvgCOP / rt;
+      const lblAvgPx  = currentUiLang === 'en' ? 'Avg Buy Price' : 'Precio Prom. Compra';
+      const skAvgBox  = `<div style="font-size:1.1rem;font-weight:800;color:#e6edf3;padding:4px 0;text-align:left" title="${currentUiLang === 'en' ? 'Average unit cost (Invested ÷ Units)' : 'Costo promedio por unidad (Invertido ÷ Unidades)'}">${isPrivacyMode ? '••••' : '$' + copFmt(skAvgCOP) + ' <span style="font-size:0.7rem;font-weight:600;color:var(--sub)">COP</span>'}</div>`;
+
       document.getElementById('sum-content').innerHTML = `
         <div class="sum-grid">
           <div class="sum-card"><div style="font-size:.65rem;color:var(--sub);margin-bottom:8px;text-transform:uppercase;letter-spacing:1px">🇺🇸 Schwab USA</div><div style="display:flex;justify-content:space-between;margin-bottom:4px"><span style="font-size:.75rem;color:var(--sub)">${D.inv}</span><span style="font-size:.8rem;font-weight:600">${m('$' + f(sI))}</span></div><div style="display:flex;justify-content:space-between"><span style="font-size:.75rem;color:var(--sub)">${D.act}</span><span style="font-size:.8rem;font-weight:600" class="b">${m(fU(sC))}</span></div></div>
@@ -1216,9 +1221,10 @@
             <div class="sk-title-badge">${D.sk}</div>
             ${isOwner ? `<button class="icon-btn" style="font-size:0.8rem;color:var(--green);padding:2px 6px;border:1px solid #3fb95044;border-radius:6px;background:#3fb95012" onclick="syncSubAccountsNow()" title="${currentUiLang === 'en' ? 'Sync Skandia & sub-accounts' : 'Actualizar Skandia y sub-cuentas'}">🔄</button>` : ''}
           </div>
-          <div class="sk-grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:start">
+          <div class="sk-grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:start">
             <div><label style="font-size:.7rem;color:var(--sub)">${D.skCap}</label>${skCapBox}<div style="font-size:.68rem;color:var(--sub);margin-top:2px">≈ ${m('$' + f(skI_USD))} USD</div></div>
             <div><label style="font-size:.7rem;color:var(--sub)">${lblUnits}</label><div class="sk-edit-group" style="max-width:190px;margin-top:4px"><span class="sk-edit-badge" style="font-size:0.62rem;padding:2px 5px">UND</span><input class="sk-edit-input" style="padding:5px 8px 5px 40px;font-size:0.85rem" id="skUnits" value="${isPrivacyMode ? '••••' : unitsFmt}" ${isPrivacyMode ? 'readonly' : ''} onfocus="skFocus(this)" onblur="skBlur(this,'units')" onkeyup="if(event.key==='Enter')this.blur()"></div><div style="font-size:.65rem;color:var(--sub);margin-top:4px">${m(unitInfo)}</div></div>
+            <div><label style="font-size:.7rem;color:var(--sub)">${lblAvgPx}</label>${skAvgBox}<div style="font-size:.68rem;color:var(--sub);margin-top:2px">≈ ${m('$' + f(skAvgUSD))} USD</div></div>
             <div style="text-align:right"><label style="font-size:.7rem;color:var(--sub)">${D.skCur}</label>${autoSkCur ? skCurBox.replace('text-align:left', 'text-align:right;justify-content:flex-end') : skCurBox}<div style="font-size:.68rem;color:var(--sub);margin-top:2px">≈ ${m(fU(skC_USD))} USD</div></div>
           </div>
           <div style="margin-top:12px;padding-top:12px;border-top:1px solid #3fb95022;display:flex;justify-content:space-between;align-items:center"><span style="font-size:.7rem;color:var(--sub)">${D.skRet}</span><span style="font-size:.8rem;font-weight:700" class="${skPnl >= 0 ? 'g' : 'r'}">${isPrivacyMode ? '••••' : (skPnl >= 0 ? '+' : '-') + ' ' + fCOP(Math.abs(skPnl))} (${skRet >= 0 ? '+' : ''}${f(skRet, 2)}%)</span></div>
