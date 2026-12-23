@@ -1115,21 +1115,33 @@
   function renderCards() {
     const rt  = rate(); const now = new Date().toLocaleTimeString('es-CO');
     const D = currentUiLang === 'en'
-      ? { lblS: '💼 Stocks + Skandia Portfolio', lblC: '₿ Crypto Portfolio', inv: '📥 Invested Capital', ret: '📈 Total Return', retSub: '% on investment', trm: '💱 Live Exchange Rate', trmSub: '1 USD = ' + f(rt,0) + ' COP', trmAct: 'Upd: ' + now, best: '🏆 Best Asset', worst: '⚠️ Worst Asset', wallet: 'Digital Wallet' }
-      : { lblS: '💼 Portafolio Acciones + Skandia', lblC: '₿ Portafolio Cripto', inv: '📥 Capital Invertido', ret: '📈 Retorno Total', retSub: '% sobre invertido', trm: '💱 TRM en Vivo', trmSub: '1 USD = ' + f(rt,0) + ' COP', trmAct: 'Act: ' + now, best: '🏆 Mejor Activo', worst: '⚠️ Más Rezagado', wallet: 'Billetera Digital' };
+      ? { lblS: '💼 Stocks (Schwab + XTB)', lblC: '₿ Crypto Portfolio', inv: '📥 Invested Capital', invS: 'Schwab + XTB', ret: '📈 Total Return', retS: 'Schwab + XTB', retSub: 'on investment', trm: '💱 Live Exchange Rate', trmSub: '1 USD = ' + f(rt,0) + ' COP', trmAct: 'Upd: ' + now, best: '🏆 Best Asset', worst: '⚠️ Worst Asset', wallet: 'Digital Wallet' }
+      : { lblS: '💼 Acciones (Schwab + XTB)', lblC: '₿ Portafolio Cripto', inv: '📥 Capital Invertido', invS: 'Schwab + XTB', ret: '📈 Retorno Total', retS: 'Schwab + XTB', retSub: 'sobre invertido', trm: '💱 TRM en Vivo', trmSub: '1 USD = ' + f(rt,0) + ' COP', trmAct: 'Act: ' + now, best: '🏆 Mejor Activo', worst: '⚠️ Más Rezagado', wallet: 'Billetera Digital' };
 
-    let activeAssets, tInv, tCur, tPnl, tPct, lblGlobal, valInvStr, htmlSub;
+    let activeAssets, tInv, tCur, tPnl, tPct, lblGlobal, valInvStr, htmlSub, invSubHtml, retTagHtml;
 
     if (currentView === 'stocks') {
-      activeAssets = [...SW.map(calc), ...XT.map(calc)].filter(x => x.qty > 0); tCur = activeAssets.reduce((s, x) => s + x.cur, 0); const bInv = activeAssets.reduce((s, x) => s + x.inv, 0);
-      if (skInvVal <= 0) skInvVal = 14613200; const skUSD = skCurVal / rt, skIUSD = skInvVal / rt;
-      tInv = bInv + skIUSD; tCur += skUSD; tPnl = tCur - tInv; tPct = tInv > 0 ? (tPnl / tInv) * 100 : 0;
-      lblGlobal = D.lblS; valInvStr = '$' + f(tInv); htmlSub = `Brokers <span style="color:#e6edf3;font-weight:600">${isPrivacyMode ? '••••' : '$' + f(tCur - skUSD)}</span> · Skandia <span style="color:#e6edf3;font-weight:600">${isPrivacyMode ? '••••' : '$' + f(skUSD)}</span>`;
+      activeAssets = [...SW.map(calc), ...XT.map(calc)].filter(x => x.qty > 0);
+      const sA = SW.map(calc).filter(x => x.qty > 0), xA = XT.map(calc).filter(x => x.qty > 0);
+      const sC = sA.reduce((s, x) => s + x.cur, 0), xC = xA.reduce((s, x) => s + x.cur, 0);
+      tCur = sC + xC;
+      tInv = activeAssets.reduce((s, x) => s + x.inv, 0);
+      tPnl = tCur - tInv;
+      tPct = tInv > 0 ? (tPnl / tInv) * 100 : 0;
+      lblGlobal  = D.lblS;
+      valInvStr  = '$' + f(tInv);
+      htmlSub    = `Schwab <span style="color:#e6edf3;font-weight:600">${isPrivacyMode ? '••••' : '$' + f(sC)}</span> · XTB <span style="color:#e6edf3;font-weight:600">${isPrivacyMode ? '••••' : '$' + f(xC)}</span>`;
+      invSubHtml = `<div class="s2" style="color:var(--blue);font-size:.66rem;font-weight:600;margin-top:2px">${D.invS}</div>`;
+      retTagHtml = `<div class="s2" style="color:var(--sub);font-size:.65rem;margin-top:2px">${D.retS}</div>`;
     } else {
       activeAssets = CR.map(calc).filter(x => x.qty > 0); const tCurRaw = activeAssets.reduce((s, x) => s + x.cur, 0); const tInvRaw = activeAssets.reduce((s, x) => s + x.inv, 0);
       const totalUsersUSD = SUB_USERS.reduce((s, u) => s + (parseFloat(u.usd) || 0), 0);
       tInv = tInvRaw - totalUsersUSD; tCur = tCurRaw - totalUsersUSD; tPnl = tCur - tInv; tPct = tInv > 0 ? (tPnl / tInv) * 100 : 0;
-      lblGlobal = D.lblC; valInvStr = '$' + f(tInv); htmlSub = `${D.wallet} <span style="color:#e6edf3;font-weight:600">${isPrivacyMode ? '••••' : '$' + f(tCurRaw)}</span>`;
+      lblGlobal  = D.lblC;
+      valInvStr  = '$' + f(tInv);
+      htmlSub    = `${D.wallet} <span style="color:#e6edf3;font-weight:600">${isPrivacyMode ? '••••' : '$' + f(tCurRaw)}</span>`;
+      invSubHtml = '';
+      retTagHtml = '';
     }
 
     const named = activeAssets.filter(x => x.t && !STABLECOINS.includes(String(x.t).toUpperCase()));
@@ -1138,8 +1150,8 @@
 
     document.getElementById('cards').innerHTML = `
       <div class="card" style="border-color:#58a6ff33"><div class="lbl">${lblGlobal}</div><div class="val b">${isPrivacyMode ? '••••' : '$' + f(tCur)}</div><div class="s2" style="color:var(--sub);margin-top:3px">${htmlSub}</div><div class="s2" style="color:var(--green);margin-top:2px;font-weight:600">${isPrivacyMode ? '••••' : fCOP(tCur * rt)}</div></div>
-      <div class="card"><div class="lbl">${D.inv}</div><div class="val">${isPrivacyMode ? '••••' : valInvStr}</div><div class="s2" style="color:var(--sub);margin-top:3px">${isPrivacyMode ? '••••' : fCOP(tInv * rt)}</div></div>
-      <div class="card" style="border-color:${tPnl >= 0 ? '#3fb95033' : '#f7816633'}"><div class="lbl">${D.ret}</div><div class="val ${tPnl >= 0 ? 'g' : 'r'}">${isPrivacyMode ? '••••' : glSign(tPnl, 2)}</div><div class="s2 ${tPct >= 0 ? 'g' : 'r'}" style="margin-top:3px">${tPct >= 0 ? '+' : ''}${f(tPct, 1)}% ${D.retSub}</div><div class="s2 ${tPnl >= 0 ? 'g' : 'r'}" style="margin-top:2px;font-weight:600">${isPrivacyMode ? '••••' : (tPnl >= 0 ? '+' : '-') + ' ' + fCOP(Math.abs(tPnl) * rt)}</div></div>
+      <div class="card"><div class="lbl">${D.inv}</div><div class="val">${isPrivacyMode ? '••••' : valInvStr}</div>${invSubHtml}<div class="s2" style="color:var(--sub);margin-top:3px">${isPrivacyMode ? '••••' : fCOP(tInv * rt)}</div></div>
+      <div class="card" style="border-color:${tPnl >= 0 ? '#3fb95033' : '#f7816633'}"><div class="lbl">${D.ret}</div><div class="val ${tPnl >= 0 ? 'g' : 'r'}">${isPrivacyMode ? '••••' : glSign(tPnl, 2)}</div><div class="s2 ${tPct >= 0 ? 'g' : 'r'}" style="margin-top:3px">${tPct >= 0 ? '+' : ''}${f(tPct, 1)}% ${D.retSub}</div>${retTagHtml}<div class="s2 ${tPnl >= 0 ? 'g' : 'r'}" style="margin-top:2px;font-weight:600">${isPrivacyMode ? '••••' : (tPnl >= 0 ? '+' : '-') + ' ' + fCOP(Math.abs(tPnl) * rt)}</div></div>
       <div class="card" style="border-color:#ffa65733"><div class="lbl">${D.trm}</div><div class="val" style="color:#ffa657">${f(rt, 0)} <span style="font-size:.72rem;font-weight:400;color:var(--sub)">COP</span></div><div class="s2 hide-mob" style="color:var(--sub);margin-top:3px">${D.trmSub}</div><div class="s2 hide-mob" style="color:#555;margin-top:2px;font-size:.62rem">${D.trmAct}</div></div>
       <div class="card" style="border-color:${best && best.gl >= 0 ? '#3fb95033' : '#f7816633'}"><div class="lbl">${D.best}</div><div class="val ${bCls}">${best ? best.t : '—'}</div><div class="s2 ${bCls}" style="margin-top:3px">${isPrivacyMode ? '••••' : (best ? glSign(best.pnl, 2) : '')}</div><div class="s2 ${bCls}" style="margin-top:2px">${isPrivacyMode ? '••••' : (best ? (best.gl >= 0 ? '+' : '') + f(best.gl, 1) + '%' : '')}</div><div class="s2 hide-mob ${bCls}" style="margin-top:2px;font-size:.68rem">${isPrivacyMode ? '••••' : (best ? (best.pnl >= 0 ? '+' : '-') + fCOP(Math.abs(best.pnl) * rt) : '')}</div></div>
       <div class="card" style="border-color:${worst && worst.gl >= 0 ? '#3fb95033' : '#f7816633'}"><div class="lbl">${D.worst}</div><div class="val ${wCls}">${worst ? worst.t : '—'}</div><div class="s2 ${wCls}" style="margin-top:3px">${isPrivacyMode ? '••••' : (worst ? glSign(worst.pnl, 2) : '')}</div><div class="s2 ${wCls}" style="margin-top:2px">${isPrivacyMode ? '••••' : (worst ? f(worst.gl, 1) + '%' : '')}</div><div class="s2 hide-mob ${wCls}" style="margin-top:2px;font-size:.68rem">${isPrivacyMode ? '••••' : (worst ? (worst.pnl >= 0 ? '+' : '-') + fCOP(Math.abs(worst.pnl) * rt) : '')}</div></div>`;
@@ -1158,7 +1170,10 @@
       const sI = sA.reduce((s, x) => s + x.inv, 0), sC = sA.reduce((s, x) => s + x.cur, 0); const xI = xA.reduce((s, x) => s + x.inv, 0), xC = xA.reduce((s, x) => s + x.cur, 0);
       if (skInvVal <= 0) skInvVal = 14613200;
       const skI_USD = skInvVal / rt, skC_USD = skCurVal / rt;
-      const tI_USD = sI + xI + skI_USD, tC_USD = sC + xC + skC_USD; const tI_COP = (sI + xI) * rt + skInvVal; const tC_COP = (sC + xC) * rt + skCurVal;
+      const bI_USD = sI + xI, bC_USD = sC + xC;
+      const bI_COP = bI_USD * rt, bC_COP = bC_USD * rt;
+      const bPnl   = bC_USD - bI_USD;
+      const bRet   = bI_USD > 0 ? (bPnl / bI_USD) * 100 : 0;
       const skPnl = skCurVal - skInvVal; const skRet = skInvVal > 0 ? (skPnl / skInvVal) * 100 : 0; const copFmt = n => new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 }).format(n);
       const isOwner   = isFinanzasOwner();
       const autoSkInv = isOwner;
@@ -1182,7 +1197,12 @@
           <div class="sum-card"><div style="font-size:.65rem;color:var(--sub);margin-bottom:8px;text-transform:uppercase;letter-spacing:1px">🇺🇸 Schwab USA</div><div style="display:flex;justify-content:space-between;margin-bottom:4px"><span style="font-size:.75rem;color:var(--sub)">${D.inv}</span><span style="font-size:.8rem;font-weight:600">${m('$' + f(sI))}</span></div><div style="display:flex;justify-content:space-between"><span style="font-size:.75rem;color:var(--sub)">${D.act}</span><span style="font-size:.8rem;font-weight:600" class="b">${m(fU(sC))}</span></div></div>
           <div class="sum-card"><div style="font-size:.65rem;color:var(--sub);margin-bottom:8px;text-transform:uppercase;letter-spacing:1px">🇪🇺 XTB Europe</div><div style="display:flex;justify-content:space-between;margin-bottom:4px"><span style="font-size:.75rem;color:var(--sub)">${D.inv}</span><span style="font-size:.8rem;font-weight:600">${m('$' + f(xI))}</span></div><div style="display:flex;justify-content:space-between"><span style="font-size:.75rem;color:var(--sub)">${D.act}</span><span style="font-size:.8rem;font-weight:600" class="b">${m(fU(xC))}</span></div></div>
         </div>
-        <div class="sk-panel">
+        <div class="totals-panel" style="margin-bottom:18px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><div><div style="font-size:.75rem;color:var(--sub);margin-bottom:2px">${D.tInv} <span style="color:var(--blue);font-weight:600">(Schwab + XTB)</span></div><div style="font-size:1.15rem;font-weight:700;color:#e6edf3;letter-spacing:.5px">${m(fCOP(bI_COP))}</div></div><div style="text-align:right"><div style="font-size:.7rem;color:var(--sub);margin-bottom:2px">${D.tEq}</div><div style="font-size:.9rem;font-weight:600;color:var(--sub)">${m('$' + f(bI_USD))}</div></div></div><div style="border-top:1px solid var(--border);margin:12px 0"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:.8rem;color:var(--green);font-weight:700;margin-bottom:2px">${D.tCurCOP} <span style="color:var(--blue);font-weight:600">(Schwab + XTB)</span></div><div style="font-size:1.5rem;font-weight:800;color:var(--green);letter-spacing:.5px;text-shadow:0 0 10px rgba(63,185,80,0.2)">${m(fCOP(bC_COP))}</div></div><div style="text-align:right"><div style="font-size:.75rem;color:var(--blue);font-weight:600;margin-bottom:2px">${D.tCurUSD}</div><div style="font-size:1.2rem;font-weight:800;color:var(--blue)">${m('$' + f(bC_USD))}</div></div></div>
+          <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center"><span style="font-size:.72rem;color:var(--sub)">${currentUiLang === 'en' ? 'Brokers Return (Schwab + XTB)' : 'Retorno Brokers (Schwab + XTB)'}</span><span style="font-size:.85rem;font-weight:700" class="${bPnl >= 0 ? 'g' : 'r'}">${isPrivacyMode ? '••••' : (bPnl >= 0 ? '+' : '-') + '$' + f(Math.abs(bPnl)) + ' (' + (bRet >= 0 ? '+' : '') + f(bRet, 2) + '%)'}</span></div>
+        </div>
+        <div class="sk-panel" style="margin-bottom:0">
           <div class="sk-hdr">
             <div class="sk-title-badge">${D.sk}</div>
             ${isOwner ? `<button class="icon-btn" style="font-size:0.8rem;color:var(--green);padding:2px 6px;border:1px solid #3fb95044;border-radius:6px;background:#3fb95012" onclick="syncSubAccountsNow()" title="${currentUiLang === 'en' ? 'Sync Skandia & sub-accounts' : 'Actualizar Skandia y sub-cuentas'}">🔄</button>` : ''}
@@ -1193,10 +1213,6 @@
             <div style="text-align:right"><label style="font-size:.7rem;color:var(--sub)">${D.skCur}</label>${autoSkCur ? skCurBox.replace('text-align:left', 'text-align:right;justify-content:flex-end') : skCurBox}<div style="font-size:.68rem;color:var(--sub);margin-top:2px">≈ ${m(fU(skC_USD))} USD</div></div>
           </div>
           <div style="margin-top:12px;padding-top:12px;border-top:1px solid #3fb95022;display:flex;justify-content:space-between;align-items:center"><span style="font-size:.7rem;color:var(--sub)">${D.skRet}</span><span style="font-size:.8rem;font-weight:700" class="${skPnl >= 0 ? 'g' : 'r'}">${isPrivacyMode ? '••••' : (skPnl >= 0 ? '+' : '-') + ' ' + fCOP(Math.abs(skPnl))} (${skRet >= 0 ? '+' : ''}${f(skRet, 2)}%)</span></div>
-        </div>
-        <div class="totals-panel">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><div><div style="font-size:.75rem;color:var(--sub);margin-bottom:2px">${D.tInv}</div><div style="font-size:1.15rem;font-weight:700;color:#e6edf3;letter-spacing:.5px">${m(fCOP(tI_COP))}</div></div><div style="text-align:right"><div style="font-size:.7rem;color:var(--sub);margin-bottom:2px">${D.tEq}</div><div style="font-size:.9rem;font-weight:600;color:var(--sub)">${m('$' + f(tI_USD))}</div></div></div><div style="border-top:1px solid var(--border);margin:12px 0"></div>
-          <div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:.8rem;color:var(--green);font-weight:700;margin-bottom:2px">${D.tCurCOP}</div><div style="font-size:1.5rem;font-weight:800;color:var(--green);letter-spacing:.5px;text-shadow:0 0 10px rgba(63,185,80,0.2)">${m(fCOP(tC_COP))}</div></div><div style="text-align:right"><div style="font-size:.75rem;color:var(--blue);font-weight:600;margin-bottom:2px">${D.tCurUSD}</div><div style="font-size:1.2rem;font-weight:800;color:var(--blue)">${m('$' + f(tC_USD))}</div></div></div>
         </div>`;
     } else {
       const cA = CR.map(calc).filter(x => x.qty > 0);
