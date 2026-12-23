@@ -1115,10 +1115,10 @@
   function renderCards() {
     const rt  = rate(); const now = new Date().toLocaleTimeString('es-CO');
     const D = currentUiLang === 'en'
-      ? { lblS: '💼 Stocks (Schwab + XTB)', lblC: '₿ Crypto Portfolio', inv: '📥 Invested Capital', invS: 'Schwab + XTB', ret: '📈 Total Return', retS: 'Schwab + XTB', retSub: 'on investment', trm: '💱 Live Exchange Rate', trmSub: '1 USD = ' + f(rt,0) + ' COP', trmAct: 'Upd: ' + now, best: '🏆 Best Asset', worst: '⚠️ Worst Asset', wallet: 'Digital Wallet' }
-      : { lblS: '💼 Acciones (Schwab + XTB)', lblC: '₿ Portafolio Cripto', inv: '📥 Capital Invertido', invS: 'Schwab + XTB', ret: '📈 Retorno Total', retS: 'Schwab + XTB', retSub: 'sobre invertido', trm: '💱 TRM en Vivo', trmSub: '1 USD = ' + f(rt,0) + ' COP', trmAct: 'Act: ' + now, best: '🏆 Mejor Activo', worst: '⚠️ Más Rezagado', wallet: 'Billetera Digital' };
+      ? { lblS: '💼 Stocks (Schwab + XTB)', lblC: '₿ Net Crypto Portfolio', inv: '📥 Invested Capital', invC: '📥 Net Invested Capital', invS: 'Schwab + XTB', ret: '📈 Total Return', retS: 'Schwab + XTB', retSub: 'on investment', retSubC: 'on gross crypto', trm: '💱 Live Exchange Rate', trmSub: '1 USD = ' + f(rt,0) + ' COP', trmAct: 'Upd: ' + now, best: '🏆 Best Asset', worst: '⚠️ Worst Asset', wallet: 'Gross Wallet', third: '3rd-party', debt: 'Debt' }
+      : { lblS: '💼 Acciones (Schwab + XTB)', lblC: '₿ Portafolio Cripto Neto', inv: '📥 Capital Invertido', invC: '📥 Capital Invertido Neto', invS: 'Schwab + XTB', ret: '📈 Retorno Total', retS: 'Schwab + XTB', retSub: 'sobre invertido', retSubC: 'sobre bruto', trm: '💱 TRM en Vivo', trmSub: '1 USD = ' + f(rt,0) + ' COP', trmAct: 'Act: ' + now, best: '🏆 Mejor Activo', worst: '⚠️ Más Rezagado', wallet: 'Bruto', third: 'Terceros', debt: 'Deuda' };
 
-    let activeAssets, tInv, tCur, tPnl, tPct, lblGlobal, valInvStr, htmlSub, invSubHtml, retTagHtml;
+    let activeAssets, tInv, tCur, tPnl, tPct, lblGlobal, valInvStr, htmlSub, invSubHtml, retTagHtml, retLbl = D.retSub;
 
     if (currentView === 'stocks') {
       activeAssets = [...SW.map(calc), ...XT.map(calc)].filter(x => x.qty > 0);
@@ -1134,14 +1134,23 @@
       invSubHtml = `<div class="s2" style="color:var(--blue);font-size:.66rem;font-weight:600;margin-top:2px">${D.invS}</div>`;
       retTagHtml = `<div class="s2" style="color:var(--sub);font-size:.65rem;margin-top:2px">${D.retS}</div>`;
     } else {
-      activeAssets = CR.map(calc).filter(x => x.qty > 0); const tCurRaw = activeAssets.reduce((s, x) => s + x.cur, 0); const tInvRaw = activeAssets.reduce((s, x) => s + x.inv, 0);
-      const totalUsersUSD = SUB_USERS.reduce((s, u) => s + (parseFloat(u.usd) || 0), 0);
-      tInv = tInvRaw - totalUsersUSD; tCur = tCurRaw - totalUsersUSD; tPnl = tCur - tInv; tPct = tInv > 0 ? (tPnl / tInv) * 100 : 0;
+      activeAssets = CR.map(calc).filter(x => x.qty > 0);
+      const tCurRaw = activeAssets.reduce((s, x) => s + x.cur, 0);
+      const tInvRaw = activeAssets.reduce((s, x) => s + x.inv, 0);
+      const isDebt  = u => String(u?.name || '').trim().toLowerCase() === 'eth debt';
+      const thirdPartyUSD = SUB_USERS.filter(u => !isDebt(u)).reduce((s, u) => s + (parseFloat(u.usd) || 0), 0);
+      const debtUSD       = SUB_USERS.filter(isDebt).reduce((s, u) => s + (parseFloat(u.usd) || 0), 0);
+      const totalLiabUSD  = thirdPartyUSD + debtUSD;
+      tInv = tInvRaw - totalLiabUSD;
+      tCur = tCurRaw - totalLiabUSD;
+      tPnl = tCurRaw - tInvRaw;
+      tPct = tInvRaw > 0 ? (tPnl / tInvRaw) * 100 : 0;
       lblGlobal  = D.lblC;
       valInvStr  = '$' + f(tInv);
-      htmlSub    = `${D.wallet} <span style="color:#e6edf3;font-weight:600">${isPrivacyMode ? '••••' : '$' + f(tCurRaw)}</span>`;
-      invSubHtml = '';
-      retTagHtml = '';
+      retLbl     = D.retSubC;
+      htmlSub    = `${D.wallet} <span style="color:#e6edf3;font-weight:600">${isPrivacyMode ? '••••' : '$' + f(tCurRaw)}</span> · ${D.third} <span style="color:var(--red);font-weight:600">${isPrivacyMode ? '••••' : '-$' + f(thirdPartyUSD)}</span> · ${D.debt} <span style="color:var(--red);font-weight:600">${isPrivacyMode ? '••••' : '-$' + f(debtUSD)}</span>`;
+      invSubHtml = `<div class="s2" style="color:var(--sub);font-size:.64rem;margin-top:2px">${D.wallet} ${isPrivacyMode ? '••••' : '$' + f(tInvRaw)} − ${isPrivacyMode ? '••••' : '$' + f(totalLiabUSD)}</div>`;
+      retTagHtml = `<div class="s2" style="color:var(--sub);font-size:.64rem;margin-top:2px">${currentUiLang === 'en' ? 'Actual P/L on gross crypto' : 'G/P real sobre cripto bruto'}</div>`;
     }
 
     const named = activeAssets.filter(x => x.t && !STABLECOINS.includes(String(x.t).toUpperCase()));
@@ -1150,8 +1159,8 @@
 
     document.getElementById('cards').innerHTML = `
       <div class="card" style="border-color:#58a6ff33"><div class="lbl">${lblGlobal}</div><div class="val b">${isPrivacyMode ? '••••' : '$' + f(tCur)}</div><div class="s2" style="color:var(--sub);margin-top:3px">${htmlSub}</div><div class="s2" style="color:var(--green);margin-top:2px;font-weight:600">${isPrivacyMode ? '••••' : fCOP(tCur * rt)}</div></div>
-      <div class="card"><div class="lbl">${D.inv}</div><div class="val">${isPrivacyMode ? '••••' : valInvStr}</div>${invSubHtml}<div class="s2" style="color:var(--sub);margin-top:3px">${isPrivacyMode ? '••••' : fCOP(tInv * rt)}</div></div>
-      <div class="card" style="border-color:${tPnl >= 0 ? '#3fb95033' : '#f7816633'}"><div class="lbl">${D.ret}</div><div class="val ${tPnl >= 0 ? 'g' : 'r'}">${isPrivacyMode ? '••••' : glSign(tPnl, 2)}</div><div class="s2 ${tPct >= 0 ? 'g' : 'r'}" style="margin-top:3px">${tPct >= 0 ? '+' : ''}${f(tPct, 1)}% ${D.retSub}</div>${retTagHtml}<div class="s2 ${tPnl >= 0 ? 'g' : 'r'}" style="margin-top:2px;font-weight:600">${isPrivacyMode ? '••••' : (tPnl >= 0 ? '+' : '-') + ' ' + fCOP(Math.abs(tPnl) * rt)}</div></div>
+      <div class="card"><div class="lbl">${currentView === 'crypto' ? D.invC : D.inv}</div><div class="val">${isPrivacyMode ? '••••' : valInvStr}</div>${invSubHtml}<div class="s2" style="color:var(--sub);margin-top:3px">${isPrivacyMode ? '••••' : fCOP(tInv * rt)}</div></div>
+      <div class="card" style="border-color:${tPnl >= 0 ? '#3fb95033' : '#f7816633'}"><div class="lbl">${D.ret}</div><div class="val ${tPnl >= 0 ? 'g' : 'r'}">${isPrivacyMode ? '••••' : glSign(tPnl, 2)}</div><div class="s2 ${tPct >= 0 ? 'g' : 'r'}" style="margin-top:3px">${tPct >= 0 ? '+' : ''}${f(tPct, 1)}% ${retLbl}</div>${retTagHtml}<div class="s2 ${tPnl >= 0 ? 'g' : 'r'}" style="margin-top:2px;font-weight:600">${isPrivacyMode ? '••••' : (tPnl >= 0 ? '+' : '-') + ' ' + fCOP(Math.abs(tPnl) * rt)}</div></div>
       <div class="card" style="border-color:#ffa65733"><div class="lbl">${D.trm}</div><div class="val" style="color:#ffa657">${f(rt, 0)} <span style="font-size:.72rem;font-weight:400;color:var(--sub)">COP</span></div><div class="s2 hide-mob" style="color:var(--sub);margin-top:3px">${D.trmSub}</div><div class="s2 hide-mob" style="color:#555;margin-top:2px;font-size:.62rem">${D.trmAct}</div></div>
       <div class="card" style="border-color:${best && best.gl >= 0 ? '#3fb95033' : '#f7816633'}"><div class="lbl">${D.best}</div><div class="val ${bCls}">${best ? best.t : '—'}</div><div class="s2 ${bCls}" style="margin-top:3px">${isPrivacyMode ? '••••' : (best ? glSign(best.pnl, 2) : '')}</div><div class="s2 ${bCls}" style="margin-top:2px">${isPrivacyMode ? '••••' : (best ? (best.gl >= 0 ? '+' : '') + f(best.gl, 1) + '%' : '')}</div><div class="s2 hide-mob ${bCls}" style="margin-top:2px;font-size:.68rem">${isPrivacyMode ? '••••' : (best ? (best.pnl >= 0 ? '+' : '-') + fCOP(Math.abs(best.pnl) * rt) : '')}</div></div>
       <div class="card" style="border-color:${worst && worst.gl >= 0 ? '#3fb95033' : '#f7816633'}"><div class="lbl">${D.worst}</div><div class="val ${wCls}">${worst ? worst.t : '—'}</div><div class="s2 ${wCls}" style="margin-top:3px">${isPrivacyMode ? '••••' : (worst ? glSign(worst.pnl, 2) : '')}</div><div class="s2 ${wCls}" style="margin-top:2px">${isPrivacyMode ? '••••' : (worst ? f(worst.gl, 1) + '%' : '')}</div><div class="s2 hide-mob ${wCls}" style="margin-top:2px;font-size:.68rem">${isPrivacyMode ? '••••' : (worst ? (worst.pnl >= 0 ? '+' : '-') + fCOP(Math.abs(worst.pnl) * rt) : '')}</div></div>`;
@@ -1216,13 +1225,30 @@
         </div>`;
     } else {
       const cA = CR.map(calc).filter(x => x.qty > 0);
-      const totalUsersUSD = SUB_USERS.reduce((s, u) => s + (parseFloat(u.usd) || 0), 0);
-      const cI = cA.reduce((s, x) => s + x.inv, 0) - totalUsersUSD; const cC = cA.reduce((s, x) => s + x.cur, 0) - totalUsersUSD;
+      const isDebt        = u => String(u?.name || '').trim().toLowerCase() === 'eth debt';
+      const thirdPartyUSD = SUB_USERS.filter(u => !isDebt(u)).reduce((s, u) => s + (parseFloat(u.usd) || 0), 0);
+      const debtUSD       = SUB_USERS.filter(isDebt).reduce((s, u) => s + (parseFloat(u.usd) || 0), 0);
+      const totalLiabUSD  = thirdPartyUSD + debtUSD;
+      const cIRaw = cA.reduce((s, x) => s + x.inv, 0);
+      const cCRaw = cA.reduce((s, x) => s + x.cur, 0);
+      const cI    = cIRaw - totalLiabUSD;
+      const cC    = cCRaw - totalLiabUSD;
+      const cPnl  = cCRaw - cIRaw;
+      const cPct  = cIRaw > 0 ? (cPnl / cIRaw) * 100 : 0;
+      const isEn  = currentUiLang === 'en';
       document.getElementById('sum-content').innerHTML = `
-        <div class="sum-grid"><div class="sum-card" style="border-color:#f3ba2f44"><div style="font-size:.65rem;color:var(--yellow);margin-bottom:8px;text-transform:uppercase;letter-spacing:1px">${D.crInv}</div><div style="display:flex;justify-content:space-between;margin-bottom:4px"><span style="font-size:.75rem;color:var(--sub)">${D.inv}</span><span style="font-size:.8rem;font-weight:600">${m('$' + f(cI))}</span></div><div style="display:flex;justify-content:space-between"><span style="font-size:.75rem;color:var(--sub)">${D.act}</span><span style="font-size:.8rem;font-weight:600" class="b">${m(fU(cC))}</span></div></div></div>
+        <div class="sum-grid"><div class="sum-card" style="border-color:#f3ba2f44">
+          <div style="font-size:.65rem;color:var(--yellow);margin-bottom:8px;text-transform:uppercase;letter-spacing:1px">${D.crInv}</div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span style="font-size:.75rem;color:var(--sub)">${isEn ? 'Gross Wallet (all coins)' : 'Billetera bruta (total)'}</span><span style="font-size:.8rem;font-weight:600">${m(fU(cCRaw))}</span></div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span style="font-size:.75rem;color:var(--sub)">${isEn ? '3rd-party sub-accounts' : 'Terceros (sub-cuentas)'}</span><span style="font-size:.8rem;font-weight:600" class="r">${m('-' + fU(thirdPartyUSD))}</span></div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:4px"><span style="font-size:.75rem;color:var(--sub)">${isEn ? 'Ether.fi Debt (ETH DEBT)' : 'Deuda Ether.fi (ETH DEBT)'}</span><span style="font-size:.8rem;font-weight:600" class="r">${m('-' + fU(debtUSD))}</span></div>
+          <div style="border-top:1px solid var(--border);margin:6px 0"></div>
+          <div style="display:flex;justify-content:space-between"><span style="font-size:.75rem;color:var(--sub);font-weight:700">${isEn ? 'Your net crypto equity' : 'Patrimonio cripto neto'}</span><span style="font-size:.85rem;font-weight:700" class="b">${m(fU(cC))}</span></div>
+        </div></div>
         <div class="totals-panel">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><div><div style="font-size:.75rem;color:var(--sub);margin-bottom:2px">${D.tInvCr}</div><div style="font-size:1.15rem;font-weight:700;color:#e6edf3;letter-spacing:.5px">${m(fCOP(cI * rt))}</div></div><div style="text-align:right"><div style="font-size:.7rem;color:var(--sub);margin-bottom:2px">${D.tEq}</div><div style="font-size:.9rem;font-weight:600;color:var(--sub)">${m('$' + f(cI))}</div></div></div><div style="border-top:1px solid var(--border);margin:12px 0"></div>
-          <div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:.8rem;color:var(--green);font-weight:700;margin-bottom:2px">${D.tCurCOP}</div><div style="font-size:1.5rem;font-weight:800;color:var(--green);letter-spacing:.5px;text-shadow:0 0 10px rgba(63,185,80,0.2)">${m(fCOP(cC * rt))}</div></div><div style="text-align:right"><div style="font-size:.75rem;color:var(--blue);font-weight:600;margin-bottom:2px">${D.tCurUSD}</div><div style="font-size:1.2rem;font-weight:800;color:var(--blue)">${m('$' + f(cC))}</div></div></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><div><div style="font-size:.75rem;color:var(--sub);margin-bottom:2px">${isEn ? 'Net Crypto Invested' : 'Total Invertido Neto Cripto'}</div><div style="font-size:1.15rem;font-weight:700;color:#e6edf3;letter-spacing:.5px">${m(fCOP(cI * rt))}</div></div><div style="text-align:right"><div style="font-size:.7rem;color:var(--sub);margin-bottom:2px">${D.tEq}</div><div style="font-size:.9rem;font-weight:600;color:var(--sub)">${m('$' + f(cI))}</div></div></div><div style="border-top:1px solid var(--border);margin:12px 0"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:.8rem;color:var(--green);font-weight:700;margin-bottom:2px">${isEn ? 'Net Current Total COP' : 'Total Actual Neto COP'}</div><div style="font-size:1.5rem;font-weight:800;color:var(--green);letter-spacing:.5px;text-shadow:0 0 10px rgba(63,185,80,0.2)">${m(fCOP(cC * rt))}</div></div><div style="text-align:right"><div style="font-size:.75rem;color:var(--blue);font-weight:600;margin-bottom:2px">${isEn ? 'Net Current Total USD' : 'Total Actual Neto USD'}</div><div style="font-size:1.2rem;font-weight:800;color:var(--blue)">${m('$' + f(cC))}</div></div></div>
+          <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center"><span style="font-size:.72rem;color:var(--sub)">${isEn ? 'Crypto Return (on gross)' : 'Retorno Cripto (sobre bruto)'}</span><span style="font-size:.85rem;font-weight:700" class="${cPnl >= 0 ? 'g' : 'r'}">${isPrivacyMode ? '••••' : (cPnl >= 0 ? '+' : '-') + '$' + f(Math.abs(cPnl)) + ' (' + (cPct >= 0 ? '+' : '') + f(cPct, 1) + '%)'}</span></div>
         </div>`;
     }
   }
