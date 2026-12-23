@@ -1192,7 +1192,7 @@
       const autoSkInv = isOwner;
       const autoSkCur = isOwner && skUnitPx > 0;
       const unitsFmt  = new Intl.NumberFormat('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 6 }).format(skUnitsVal);
-      const lblUnits  = currentUiLang === 'en' ? 'Units (BTC)' : 'Unidades (BTC)';
+      const lblUnits  = currentUiLang === 'en' ? 'Units (IBIT)' : 'Unidades (IBIT)';
       const unitInfo  = skUnitPx > 0
         ? (currentUiLang === 'en' ? `Unit: $${f(skUnitPx, 2)}${skUnitDate ? ` (${skUnitDate})` : ''}` : `Unidad: $${f(skUnitPx, 2)}${skUnitDate ? ` (${skUnitDate})` : ''}`)
         : (currentUiLang === 'en' ? 'Syncing unit price...' : 'Sincronizando valor unidad...');
