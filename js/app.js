@@ -258,8 +258,10 @@
           if (d.skIbitClose) skIbitClose = parseFloat(d.skIbitClose) || 0;
           if (d.skIbitDate) skIbitDate = String(d.skIbitDate);
 
-          fetch('https://economia.awesomeapi.com.br/json/last/USD-COP')
-            .then(r => r.json()).then(data => { if (data?.USDCOP) document.getElementById('rateInput').value = parseFloat(data.USDCOP.bid).toFixed(2); }).catch(() => {});
+          if (!isFinanzasOwner()) {
+            fetch('https://economia.awesomeapi.com.br/json/last/USD-COP', { cache: 'no-store' })
+              .then(r => r.json()).then(data => { if (data?.USDCOP?.bid) { document.getElementById('rateInput').value = parseFloat(data.USDCOP.bid).toFixed(2); renderCards(); renderSummary(); } }).catch(() => {});
+          }
 
           oppStocks = d.oppStocks !== undefined ? parseFloat(d.oppStocks) : (d.opp ? parseFloat(d.opp) : 10);
           oppCrypto = d.oppCrypto !== undefined ? parseFloat(d.oppCrypto) : (d.opp ? parseFloat(d.opp) : 20);
@@ -1358,6 +1360,13 @@
           changed     = true;
         }
       }
+      if (typeof data.usdCop === 'number' && !isNaN(data.usdCop) && data.usdCop > 0) {
+        const rateEl = document.getElementById('rateInput');
+        if (rateEl && document.activeElement !== rateEl) {
+          const newRate = data.usdCop.toFixed(2);
+          if (rateEl.value !== newRate) { rateEl.value = newRate; changed = true; }
+        }
+      }
       if (changed) {
         if (!isUserEditing()) {
           renderSubAccounts(); renderCards(); renderSummary();
@@ -1370,7 +1379,7 @@
       if (showFeedback) {
         showToast(currentUiLang === 'en' ? '✅ Sub-accounts, Ether.fi & Skandia synced' : '✅ Sub-cuentas, Ether.fi y Skandia sincronizados');
       }
-      return true;
+      return data.usdCop ? 'trm' : true;
     } catch (e) {
       console.warn('Sub-accounts auto sync error:', e);
       if (showFeedback) showToast(currentUiLang === 'en' ? '❌ Error syncing sub-accounts' : '❌ Error sincronizando sub-cuentas');
@@ -1420,7 +1429,14 @@
 
   async function fetchRealTimeData() {
     if (isUserEditing() || !document.hasFocus() || !currentUser) return;
-    try { const res = await fetch('https://economia.awesomeapi.com.br/json/last/USD-COP'); const data = await res.json(); if (data?.USDCOP?.bid && !isUserEditing() && document.hasFocus()) document.getElementById('rateInput').value = parseFloat(data.USDCOP.bid).toFixed(2); } catch (e) {}
+    const syncRes = isFinanzasOwner() ? fetchSubAccountsAuto(false) : Promise.resolve(false);
+    const fetchFallbackRate = async () => {
+      try {
+        const res = await fetch('https://economia.awesomeapi.com.br/json/last/USD-COP', { cache: 'no-store' });
+        const data = await res.json();
+        if (data?.USDCOP?.bid && !isUserEditing() && document.hasFocus()) document.getElementById('rateInput').value = parseFloat(data.USDCOP.bid).toFixed(2);
+      } catch (e) {}
+    };
 
     const fetchStockPrice = async row => {
       try {
@@ -1486,7 +1502,10 @@
       }
     };
 
-    try { await Promise.all([ fetchSubAccountsAuto(false), ...SW.filter(r => r.t).map(fetchStockPrice), ...XT.filter(r => r.t).map(fetchStockPrice), ...CR.filter(r => r.t).map(fetchCryptoPrice) ]); } catch (e) {}
+    try {
+      const [syncStatus] = await Promise.all([ syncRes, ...SW.filter(r => r.t).map(fetchStockPrice), ...XT.filter(r => r.t).map(fetchStockPrice), ...CR.filter(r => r.t).map(fetchCryptoPrice) ]);
+      if (syncStatus !== 'trm') await fetchFallbackRate();
+    } catch (e) {}
     if (isUserEditing() || !document.hasFocus()) { pendingPriceRefresh = true; return; }
     recalc(false);
   }
