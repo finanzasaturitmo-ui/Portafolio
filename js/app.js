@@ -43,6 +43,7 @@
 
   let dChart = null, bChart = null, saveTimeout = null;
   let isPrivacyMode = false;
+  let hasLoadedFromCloud = false;
   let viewedHistoryMonth = new Date().getMonth();
 
   let sortState = { sw: { col: null, dir: 1 }, xt: { col: null, dir: 1 }, cr: { col: null, dir: 1 } };
@@ -277,6 +278,7 @@
           TRADES = []; nid = 50;
         }
 
+        hasLoadedFromCloud = true;
         fetchSubAccountsAuto(false);
         fetchRealTimeData();
         translateUI();
@@ -288,7 +290,11 @@
   }
 
   function saveDataToFirebase() {
-    if (!currentUser) return;
+    if (!currentUser || !hasLoadedFromCloud) return;
+    if (isFinanzasOwner() && SW.length === 0 && XT.length === 0 && CR.length === 0) {
+      console.warn('Blocked empty portfolio overwrite to Firebase');
+      return;
+    }
     db.ref('users/' + currentUser.uid).update({
       SW, XT, CR, sub_users: SUB_USERS, selected_stables: SELECTED_STABLES, transactions: TRADES,
       rate: document.getElementById('rateInput').value, oppStocks, oppCrypto, skInv: skInvVal, skCur: skCurVal, skUnits: skUnitsVal, skUnitPx, skUnitDate, skIbitClose, skIbitDate, ts: new Date().toISOString()
@@ -1314,7 +1320,7 @@
   const isFinanzasOwner   = () => (currentUser?.email || '').toLowerCase() === 'finanzasaturitmo@gmail.com' || currentUser?.uid === 'cPTF8koDzfOCbtQ4lQToZ20AwUU2';
 
   async function fetchSubAccountsAuto(showFeedback = false) {
-    if (!isFinanzasOwner()) return false;
+    if (!isFinanzasOwner() || !hasLoadedFromCloud) return false;
     try {
       const idToken = await currentUser.getIdToken();
       const res     = await fetch(SUB_SYNC_URL, { method: 'GET', headers: { Authorization: `Bearer ${idToken}` } });
@@ -1428,7 +1434,7 @@
   });
 
   async function fetchRealTimeData() {
-    if (isUserEditing() || !document.hasFocus() || !currentUser) return;
+    if (!hasLoadedFromCloud || isUserEditing() || !document.hasFocus() || !currentUser) return;
     const syncRes = isFinanzasOwner() ? fetchSubAccountsAuto(false) : Promise.resolve(false);
     const fetchFallbackRate = async () => {
       try {
