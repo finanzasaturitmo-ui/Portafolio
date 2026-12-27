@@ -234,9 +234,9 @@
           
           SELECTED_STABLES = d.selected_stables || [];
           SUB_USERS = d.sub_users || [
-            { id: 1, name: 'Cosi',   usd: 11317 }, { id: 2, name: 'Zura',   usd: 8235  },
-            { id: 3, name: 'Zuro',   usd: 1357  }, { id: 4, name: 'Criski', usd: 238   },
-            { id: 5, name: 'Mile',   usd: 527   }
+            { id: 2, name: 'Zura',     usd: 0 }, { id: 3, name: 'Zuro',     usd: 0 },
+            { id: 4, name: 'Criski',   usd: 0 }, { id: 5, name: 'Mile',     usd: 0 },
+            { id: 6, name: 'ETH DEBT', usd: 0 }
           ];
 
           const cleanRow = row => {
