@@ -1336,7 +1336,21 @@
         'eth debt': data.ethDebt
       };
 
+      const requiredRows = [
+        { key: 'zura',     id: 2, name: 'Zura' },
+        { key: 'zuro',     id: 3, name: 'Zuro' },
+        { key: 'criski',   id: 4, name: 'Criski' },
+        { key: 'mile',     id: 5, name: 'Mile' },
+        { key: 'eth debt', id: 6, name: 'ETH DEBT' }
+      ];
       let changed = false;
+      requiredRows.forEach(req => {
+        if (!SUB_USERS.some(u => String(u.name || '').trim().toLowerCase() === req.key)) {
+          SUB_USERS.push({ id: req.id, name: req.name, usd: 0, usdExpr: '0' });
+          changed = true;
+        }
+      });
+
       SUB_USERS.forEach(u => {
         const key = String(u.name || '').trim().toLowerCase();
         if (key in map && typeof map[key] === 'number' && !isNaN(map[key])) {
