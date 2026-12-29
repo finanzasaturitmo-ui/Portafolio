@@ -36,6 +36,9 @@
   let skUnitsVal    = 4006.557016;
   let skUnitPx      = 0;
   let skUnitDate    = '';
+  let skUnitOffPx   = 0;
+  let skUnitIsEst   = false;
+  let skUnitEstTip  = '';
   let skIbitClose   = 0;
   let skIbitDate    = '';
   let oppStocks = 10;
@@ -256,6 +259,9 @@
           if (d.skUnits !== undefined && d.skUnits !== null) skUnitsVal = parseFloat(d.skUnits) || 0;
           if (d.skUnitPx) skUnitPx = parseFloat(d.skUnitPx) || 0;
           if (d.skUnitDate) skUnitDate = String(d.skUnitDate);
+          if (d.skUnitOffPx) skUnitOffPx = parseFloat(d.skUnitOffPx) || 0;
+          if (d.skUnitIsEst !== undefined) skUnitIsEst = !!d.skUnitIsEst;
+          if (d.skUnitEstTip) skUnitEstTip = String(d.skUnitEstTip);
           if (d.skIbitClose) skIbitClose = parseFloat(d.skIbitClose) || 0;
           if (d.skIbitDate) skIbitDate = String(d.skIbitDate);
 
@@ -297,7 +303,7 @@
     }
     db.ref('users/' + currentUser.uid).update({
       SW, XT, CR, sub_users: SUB_USERS, selected_stables: SELECTED_STABLES, transactions: TRADES,
-      rate: document.getElementById('rateInput').value, oppStocks, oppCrypto, skInv: skInvVal, skCur: skCurVal, skUnits: skUnitsVal, skUnitPx, skUnitDate, skIbitClose, skIbitDate, ts: new Date().toISOString()
+      rate: document.getElementById('rateInput').value, oppStocks, oppCrypto, skInv: skInvVal, skCur: skCurVal, skUnits: skUnitsVal, skUnitPx, skUnitDate, skUnitOffPx, skUnitIsEst, skUnitEstTip, skIbitClose, skIbitDate, ts: new Date().toISOString()
     }).then(() => {
       document.getElementById('lastSaved').textContent = (currentUiLang === 'en' ? 'Cloud synced: ' : 'Nube sincronizada: ') + new Date().toLocaleTimeString('es-CO');
     }).catch(err => {
@@ -1202,8 +1208,13 @@
       const unitsFmt  = new Intl.NumberFormat('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 6 }).format(skUnitsVal);
       const lblUnits  = currentUiLang === 'en' ? 'Units (IBIT)' : 'Unidades (IBIT)';
       const unitInfo  = skUnitPx > 0
-        ? (currentUiLang === 'en' ? `Unit: $${f(skUnitPx, 2)}${skUnitDate ? ` (${skUnitDate})` : ''}` : `Unidad: $${f(skUnitPx, 2)}${skUnitDate ? ` (${skUnitDate})` : ''}`)
+        ? (skUnitIsEst
+            ? (currentUiLang === 'en'
+                ? `Unit: ~$${f(skUnitPx, 2)} est. (base ${skUnitDate}: $${f(skUnitOffPx || skUnitPx, 2)})`
+                : `Unidad: ~$${f(skUnitPx, 2)} est. (base ${skUnitDate}: $${f(skUnitOffPx || skUnitPx, 2)})`)
+            : `Unidad: $${f(skUnitPx, 2)}${skUnitDate ? ` (${skUnitDate})` : ''}`)
         : (currentUiLang === 'en' ? 'Syncing unit price...' : 'Sincronizando valor unidad...');
+      const unitTip   = skUnitIsEst && skUnitEstTip ? skUnitEstTip : '';
 
       const skCapBox = autoSkInv
         ? `<div style="font-size:1.1rem;font-weight:800;color:#e6edf3;padding:4px 0;text-align:left" title="${currentUiLang === 'en' ? 'Synced automatically from Google Sheets' : 'Sincronizado automáticamente desde Google Sheets'}">${isPrivacyMode ? '••••' : '$' + copFmt(skInvVal) + ' <span style="font-size:0.7rem;font-weight:600;color:var(--sub)">COP</span>'}</div>`
@@ -1242,7 +1253,7 @@
           </div>
           <div class="sk-grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:start">
             <div><label style="font-size:.7rem;color:var(--sub)">${D.skCap}</label>${skCapBox}<div style="font-size:.68rem;color:var(--sub);margin-top:2px">≈ ${m('$' + f(skI_USD))} USD</div></div>
-            <div><label style="font-size:.7rem;color:var(--sub)">${lblUnits}</label><div class="sk-edit-group" style="max-width:190px;margin-top:4px"><span class="sk-edit-badge" style="font-size:0.62rem;padding:2px 5px">UND</span><input class="sk-edit-input" style="padding:5px 8px 5px 40px;font-size:0.85rem" id="skUnits" value="${isPrivacyMode ? '••••' : unitsFmt}" ${isPrivacyMode ? 'readonly' : ''} onfocus="skFocus(this)" onblur="skBlur(this,'units')" onkeyup="if(event.key==='Enter')this.blur()"></div><div style="font-size:.65rem;color:var(--sub);margin-top:4px">${m(unitInfo)}</div></div>
+            <div><label style="font-size:.7rem;color:var(--sub)">${lblUnits}</label><div class="sk-edit-group" style="max-width:190px;margin-top:4px"><span class="sk-edit-badge" style="font-size:0.62rem;padding:2px 5px">UND</span><input class="sk-edit-input" style="padding:5px 8px 5px 40px;font-size:0.85rem" id="skUnits" value="${isPrivacyMode ? '••••' : unitsFmt}" ${isPrivacyMode ? 'readonly' : ''} onfocus="skFocus(this)" onblur="skBlur(this,'units')" onkeyup="if(event.key==='Enter')this.blur()"></div><div style="font-size:.65rem;color:var(--sub);margin-top:4px" title="${unitTip}">${m(unitInfo)}</div></div>
             <div><label style="font-size:.7rem;color:var(--sub)">${lblAvgPx}</label>${skAvgBox}<div style="font-size:.68rem;color:var(--blue);margin-top:2px" title="${avgSubTip}">${m(avgSubTxt)}</div></div>
             <div style="text-align:right"><label style="font-size:.7rem;color:var(--sub)">${D.skCur}</label>${autoSkCur ? skCurBox.replace('text-align:left', 'text-align:right;justify-content:flex-end') : skCurBox}<div style="font-size:.68rem;color:var(--sub);margin-top:2px">≈ ${m(fU(skC_USD))} USD</div></div>
           </div>
@@ -1363,13 +1374,22 @@
         if (Math.abs(skInvVal - inv) > 0.01) { skInvVal = inv; changed = true; }
       }
       if (typeof data.skandiaUnitPx === 'number' && !isNaN(data.skandiaUnitPx) && data.skandiaUnitPx > 0) {
-        const newDate = String(data.skandiaUnitDate || '');
-        const newCur  = Math.round(skUnitsVal * data.skandiaUnitPx * 100) / 100;
-        if (skUnitPx !== data.skandiaUnitPx || skUnitDate !== newDate || Math.abs(skCurVal - newCur) > 0.01) {
-          skUnitPx   = data.skandiaUnitPx;
-          skUnitDate = newDate;
-          skCurVal   = newCur;
-          changed    = true;
+        const newDate  = String(data.skandiaUnitDate || '');
+        const newOffPx = (typeof data.skandiaUnitOfficialPx === 'number' && !isNaN(data.skandiaUnitOfficialPx)) ? data.skandiaUnitOfficialPx : data.skandiaUnitPx;
+        const newIsEst = !!data.skandiaUnitIsEst;
+        const meta     = data.skandiaUnitEstMeta;
+        const newTip   = (newIsEst && meta)
+          ? `Ajuste IBIT ($${meta.ibitBase} → $${meta.ibitNow}) × USD/COP ($${meta.fxBase} → $${meta.fxNow}) = ${meta.pctChg >= 0 ? '+' : ''}${meta.pctChg}%`
+          : '';
+        const newCur   = Math.round(skUnitsVal * data.skandiaUnitPx * 100) / 100;
+        if (skUnitPx !== data.skandiaUnitPx || skUnitDate !== newDate || skUnitOffPx !== newOffPx || skUnitIsEst !== newIsEst || skUnitEstTip !== newTip || Math.abs(skCurVal - newCur) > 0.01) {
+          skUnitPx     = data.skandiaUnitPx;
+          skUnitDate   = newDate;
+          skUnitOffPx  = newOffPx;
+          skUnitIsEst  = newIsEst;
+          skUnitEstTip = newTip;
+          skCurVal     = newCur;
+          changed      = true;
         }
       }
       if (typeof data.ibitClose === 'number' && !isNaN(data.ibitClose) && data.ibitClose > 0) {
